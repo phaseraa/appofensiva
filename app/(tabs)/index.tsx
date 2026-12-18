@@ -73,8 +73,9 @@ export default function HojeScreen() {
       ? 'worried'
       : 'idle';
 
-  const background = wallpaper.source ? (
+  const background = (
     <View pointerEvents="none" style={styles.wallpaperBackground}>
+      {wallpaper.source ? (
       <ImageBackground
         source={wallpaper.source}
         style={StyleSheet.absoluteFill}
@@ -110,16 +111,16 @@ export default function HojeScreen() {
           locations={[0, 0.18, 0.82, 1]}
         />
       </ImageBackground>
-    </View>
-  ) : (
-    <View pointerEvents="none" style={styles.lottieBackground}>
-      <LottieView
-        source={require('@/assets/animations/gatofundo.json')}
-        autoPlay
-        loop
-        resizeMode="cover"
-        style={{ flex: 1, opacity: 0.3 }}
-      />
+      ) : null}
+      <View pointerEvents="none" style={styles.lottieBackground}>
+        <LottieView
+          source={require('@/assets/animations/gatofundo.json')}
+          autoPlay
+          loop
+          resizeMode="cover"
+          style={{ flex: 1, opacity: 0.3 }}
+        />
+      </View>
     </View>
   );
 
@@ -202,7 +203,8 @@ const styles = StyleSheet.create({
   },
   lottieBackground: {
     ...StyleSheet.absoluteFill,
-    zIndex: 0,
+    zIndex: 1,
+    elevation: 1,
   },
   wallpaperBackground: {
     ...StyleSheet.absoluteFill,
@@ -214,7 +216,8 @@ const styles = StyleSheet.create({
   },
   contentLayer: {
     flex: 1,
-    zIndex: 1,
+    zIndex: 2,
+    elevation: 2,
   },
   pathWrap: {
     flex: 1,

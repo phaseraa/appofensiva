@@ -62,7 +62,7 @@ export function ChestNode({ sway, opened, canOpen, theme, onOpen }: ChestNodePro
   }));
 
   return (
-    <View style={{ transform: [{ translateX: sway }] }}>
+    <View style={[styles.swayWrap, { transform: [{ translateX: sway }] }]}>
       <Pressable
         onPress={() => canOpen && onOpen()}
         disabled={!canOpen}
@@ -74,12 +74,14 @@ export function ChestNode({ sway, opened, canOpen, theme, onOpen }: ChestNodePro
         }}
       >
         <Animated.View style={[styles.nodeColumn, popStyle]}>
-          {canOpen && (
-            <Animated.View
-              pointerEvents="none"
-              style={[styles.glowRing, { borderColor: theme.yellow }, glowStyle]}
-            />
-          )}
+          <View style={styles.glowHost} pointerEvents="none">
+            {canOpen && (
+              <Animated.View
+                pointerEvents="none"
+                style={[styles.glowRing, { borderColor: theme.yellow }, glowStyle]}
+              />
+            )}
+          </View>
           <Animated.View style={[styles.capStack, pressStyle]}>
             <View style={styles.capBack} />
             <View
@@ -136,9 +138,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     width: 170,
   },
-  glowRing: {
+  swayWrap: {
+    width: NODE + 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  glowHost: {
     position: 'absolute',
-    top: -9,
+    top: 0,
+    left: 0,
+    right: 0,
+    height: NODE + 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  glowRing: {
     width: NODE + 18,
     height: NODE + 18,
     borderRadius: (NODE + 18) / 2,

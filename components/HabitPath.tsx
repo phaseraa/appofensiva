@@ -174,7 +174,7 @@ function PathConnector({
   const center = TRAIL_WIDTH / 2;
   const prevX = center + prevSway;
   const nextX = center + nextSway;
-  const lineColor = theme.border;
+  const lineColor = theme.track;
   const midY = CONNECTOR_HEIGHT / 2;
 
   return (
