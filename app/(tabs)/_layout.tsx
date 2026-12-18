@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Flame, CalendarDays, ListChecks } from 'lucide-react-native';
+import { Flame, CalendarDays } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
 
 function TabIcon({
@@ -50,15 +50,6 @@ export default function TabsLayout() {
           title: 'Calendário',
           tabBarIcon: ({ focused, color }) => (
             <TabIcon focused={focused} Icon={CalendarDays} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="metas"
-        options={{
-          title: 'Metas',
-          tabBarIcon: ({ focused, color }) => (
-            <TabIcon focused={focused} Icon={ListChecks} color={color} />
           ),
         }}
       />

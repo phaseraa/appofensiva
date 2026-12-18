@@ -1,25 +1,140 @@
-import { useEffect, useState } from 'react';
-import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Camera, Snowflake } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Camera, ChevronDown, Pencil, Plus, Snowflake, Trash2 } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useHabitData } from '@/hooks/useHabitData';
 import { useFontPreference, FONT_OPTIONS } from '@/hooks/useFontPreference';
-import { FREEZE_COST, MAX_FREEZES } from '@/lib/types';
+import { FREEZE_COST, MAX_FREEZES, HABIT_COLORS, HABIT_ICONS, type Habit } from '@/lib/types';
+
+type SettingsTab = 'perfil' | 'aparencia' | 'metas' | 'lembretes';
+
+interface Draft {
+  id: string | null;
+  name: string;
+  icon: string;
+  color: string;
+}
+
+const emptyDraft: Draft = { id: null, name: '', icon: HABIT_ICONS[0], color: HABIT_COLORS[0] };
+
+const TABS: { id: SettingsTab; label: string }[] = [
+  { id: 'perfil', label: 'Perfil' },
+  { id: 'aparencia', label: 'Aparência' },
+  { id: 'metas', label: 'Metas' },
+  { id: 'lembretes', label: 'Lembretes' },
+];
 
 export function SettingsModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const { data, setProfile, setProfilePhoto, setTheme, buyFreeze, theme, streak, isDark } = useHabitData();
-  const { fontFamily, setFontFamily } = useFontPreference();
+  const { theme } = useHabitData();
+  const [tab, setTab] = useState<SettingsTab>('perfil');
+
+  useEffect(() => {
+    if (visible) setTab('perfil');
+  }, [visible]);
+
+  return (
+    <Modal visible={visible} transparent animationType="slide">
+      <Pressable style={[styles.backdrop, { backgroundColor: theme.overlay }]} onPress={onClose}>
+        <Pressable style={[styles.sheet, { backgroundColor: theme.card }]} onPress={() => {}}>
+          <Text style={[styles.sheetTitle, { color: theme.text }]}>Configurações</Text>
+
+          <View style={styles.tabRow}>
+            {TABS.map((t) => {
+              const active = tab === t.id;
+              return (
+                <Pressable
+                  key={t.id}
+                  style={[
+                    styles.tabButton,
+                    { backgroundColor: theme.cardAlt },
+                    active && { backgroundColor: theme.primary },
+                  ]}
+                  onPress={() => setTab(t.id)}
+                >
+                  <Text style={[styles.tabText, { color: active ? theme.onPrimary : theme.textMuted }]}>
+                    {t.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {tab === 'perfil' && <PerfilTab />}
+          {tab === 'aparencia' && <AparenciaTab />}
+          {tab === 'metas' && <MetasTab />}
+          {tab === 'lembretes' && <LembretesTab />}
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+function SettingsScroll({ children, extraPadding }: { children: React.ReactNode; extraPadding?: number }) {
+  const { theme } = useHabitData();
+  const [canScroll, setCanScroll] = useState(false);
+  const arrowOpacity = useRef(new Animated.Value(0)).current;
+  const arrowAnim = useRef<Animated.CompositeAnimation | null>(null);
+
+  useEffect(() => {
+    if (canScroll) {
+      arrowAnim.current?.stop();
+      const loop = Animated.loop(
+        Animated.sequence([
+          Animated.timing(arrowOpacity, { toValue: 1, duration: 600, useNativeDriver: true }),
+          Animated.timing(arrowOpacity, { toValue: 0.25, duration: 600, useNativeDriver: true }),
+        ]),
+      );
+      arrowAnim.current = loop;
+      loop.start();
+    } else {
+      arrowAnim.current?.stop();
+      arrowAnim.current = null;
+      arrowOpacity.setValue(0);
+    }
+    return () => arrowAnim.current?.stop();
+  }, [canScroll, arrowOpacity]);
+
+  return (
+    <View style={styles.scrollWrap}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[styles.scrollContent, extraPadding != null && { paddingBottom: extraPadding }]}
+        showsVerticalScrollIndicator={false}
+        nestedScrollEnabled
+        scrollEventThrottle={32}
+        onScroll={(e) => {
+          const { contentSize, contentOffset, layoutMeasurement } = e.nativeEvent;
+          const padding = extraPadding ?? 60;
+          const maxOffset = Math.max(0, contentSize.height + padding - layoutMeasurement.height);
+          setCanScroll(contentOffset.y < maxOffset - 8);
+        }}
+      >
+        {children}
+      </ScrollView>
+      {canScroll && (
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.scrollArrow, { opacity: arrowOpacity, backgroundColor: theme.card }]}
+        >
+          <ChevronDown size={22} color={theme.primary} />
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
+function PerfilTab() {
+  const { data, setProfile, setProfilePhoto, theme } = useHabitData();
+  const [editing, setEditing] = useState(false);
   const [name, setName] = useState(data.profile.name);
   const [username, setUsername] = useState(data.profile.username);
 
   useEffect(() => {
-    if (visible) {
+    if (!editing) {
       setName(data.profile.name);
       setUsername(data.profile.username);
     }
-  }, [visible, data.profile.name, data.profile.username]);
-
-  const canBuy = data.freezes < MAX_FREEZES && data.xp >= FREEZE_COST;
+  }, [data.profile.name, data.profile.username, editing]);
 
   const pickPhoto = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -38,183 +153,347 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
     }
   };
 
+  const startEditing = () => {
+    setName(data.profile.name);
+    setUsername(data.profile.username);
+    setEditing(true);
+  };
+
   const saveProfile = () => {
     setProfile(name, username);
+    setEditing(false);
+  };
+
+  if (!editing) {
+    return (
+      <SettingsScroll>
+        <View style={[styles.profileCard, { borderColor: theme.border }]}>
+          <View style={[styles.photoRingStatic, { borderColor: theme.border }]}>
+            {data.profile.photoUri ? (
+              <Image source={{ uri: data.profile.photoUri }} style={styles.photo} />
+            ) : (
+              <View style={[styles.photoPlaceholder, { backgroundColor: theme.primarySoft }]}>
+                <Text style={[styles.photoInitial, { color: theme.primaryDark }]}>
+                  {(data.profile.name.trim()[0] ?? 'A').toUpperCase()}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          <View style={styles.profileInfo}>
+            <Text style={[styles.profileName, { color: theme.text }]} numberOfLines={1}>
+              {data.profile.name}
+            </Text>
+            <Text style={[styles.profileUsername, { color: theme.textMuted }]} numberOfLines={1}>
+              @{data.profile.username}
+            </Text>
+          </View>
+        </View>
+
+        <Pressable style={[styles.saveButton, { backgroundColor: theme.primary }]} onPress={startEditing}>
+          <Text style={[styles.saveButtonText, { color: theme.onPrimary }]}>Editar Perfil</Text>
+        </Pressable>
+      </SettingsScroll>
+    );
+  }
+
+  return (
+    <SettingsScroll>
+      <View style={styles.photoSection}>
+        <Pressable onPress={pickPhoto} style={styles.photoRing}>
+          {data.profile.photoUri ? (
+            <Image source={{ uri: data.profile.photoUri }} style={styles.photo} />
+          ) : (
+            <View style={[styles.photoPlaceholder, { backgroundColor: theme.primarySoft }]}>
+              <Text style={[styles.photoInitial, { color: theme.primaryDark }]}>
+                {(name.trim()[0] ?? 'A').toUpperCase()}
+              </Text>
+            </View>
+          )}
+          <View style={[styles.photoBadge, { backgroundColor: theme.primary }]}>
+            <Camera size={16} color={theme.onPrimary} />
+          </View>
+        </Pressable>
+        <Text style={[styles.photoHint, { color: theme.textMuted }]}>Toque para escolher uma foto da galeria</Text>
+      </View>
+
+      <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Nome</Text>
+      <TextInput
+        style={[styles.input, { borderColor: theme.border, color: theme.text, backgroundColor: theme.cardAlt }]}
+        value={name}
+        onChangeText={setName}
+        placeholder="Seu nome"
+        placeholderTextColor={theme.textMuted}
+      />
+
+      <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>@usuário</Text>
+      <TextInput
+        style={[styles.input, { borderColor: theme.border, color: theme.text, backgroundColor: theme.cardAlt }]}
+        value={username}
+        onChangeText={(t) => setUsername(t.replace(/\s/g, ''))}
+        autoCapitalize="none"
+        placeholder="ex: joao_silva"
+        placeholderTextColor={theme.textMuted}
+      />
+
+      <Pressable style={[styles.saveButton, { backgroundColor: theme.primary }]} onPress={saveProfile}>
+        <Text style={[styles.saveButtonText, { color: theme.onPrimary }]}>Salvar Perfil</Text>
+      </Pressable>
+    </SettingsScroll>
+  );
+}
+
+function AparenciaTab() {
+  const { setTheme, theme, isDark } = useHabitData();
+  const { fontFamily, setFontFamily } = useFontPreference();
+
+  return (
+    <SettingsScroll>
+      <Text style={[styles.section, { color: theme.textMuted }]}>Tema</Text>
+      <View style={styles.themeRow}>
+        <Pressable
+          style={[
+            styles.themeButton,
+            { borderColor: theme.border },
+            !isDark && { backgroundColor: theme.primarySoft, borderColor: theme.primary },
+          ]}
+          onPress={() => setTheme('light')}
+        >
+          <Text style={[styles.themeButtonText, { color: theme.text }]}>Claro</Text>
+        </Pressable>
+        <Pressable
+          style={[
+            styles.themeButton,
+            { borderColor: theme.border },
+            isDark && { backgroundColor: theme.primarySoft, borderColor: theme.primary },
+          ]}
+          onPress={() => setTheme('dark')}
+        >
+          <Text style={[styles.themeButtonText, { color: theme.text }]}>Escuro</Text>
+        </Pressable>
+      </View>
+
+      <Text style={[styles.section, { color: theme.textMuted }]}>Estilo de Fonte</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.fontRow}>
+        {FONT_OPTIONS.map((option) => {
+          const selected = fontFamily === option.id;
+          return (
+            <Pressable
+              key={option.id}
+              style={[
+                styles.fontCard,
+                { backgroundColor: theme.cardAlt, borderColor: theme.border },
+                selected && { borderColor: theme.primary, borderWidth: 3 },
+              ]}
+              onPress={() => setFontFamily(option.id)}
+            >
+              <Text style={[styles.fontPreview, { fontFamily: option.previewFamily, color: theme.text }]}>
+                {option.label}
+              </Text>
+              {selected && <Text style={[styles.fontSelected, { color: theme.primary }]}>Selecionada</Text>}
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </SettingsScroll>
+  );
+}
+
+function MetasTab() {
+  const { data, loading, theme, addHabit, editHabit, removeHabit } = useHabitData();
+  const [draft, setDraft] = useState<Draft | null>(null);
+
+  const openNew = () => setDraft(emptyDraft);
+  const openEdit = (habit: Habit) =>
+    setDraft({ id: habit.id, name: habit.name, icon: habit.icon, color: habit.color });
+
+  const save = () => {
+    if (!draft || !draft.name.trim()) return;
+    if (draft.id) {
+      editHabit(draft.id, draft.name, draft.icon, draft.color);
+    } else {
+      addHabit(draft.name, draft.icon, draft.color);
+    }
+    setDraft(null);
+  };
+
+  const confirmRemove = (habit: Habit) => {
+    Alert.alert('Excluir meta', `Excluir "${habit.name}"? O progresso desse hábito no histórico também será removido.`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Excluir', style: 'destructive', onPress: () => removeHabit(habit.id) },
+    ]);
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide">
-      <Pressable style={[styles.backdrop, { backgroundColor: theme.overlay }]} onPress={onClose}>
-        <Pressable style={[styles.sheet, { backgroundColor: theme.card }]} onPress={() => {}}>
-          <Text style={[styles.sheetTitle, { color: theme.text }]}>Configurações</Text>
-
-          <ScrollView
-            style={styles.scroll}
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-            nestedScrollEnabled
-          >
-            <Text style={[styles.section, { color: theme.textMuted }]}>Perfil</Text>
-            <View style={styles.photoSection}>
-              <Pressable onPress={pickPhoto} style={styles.photoRing}>
-                {data.profile.photoUri ? (
-                  <Image source={{ uri: data.profile.photoUri }} style={styles.photo} />
-                ) : (
-                  <View style={[styles.photoPlaceholder, { backgroundColor: theme.primarySoft }]}>
-                    <Text style={[styles.photoInitial, { color: theme.primaryDark }]}>
-                      {(data.profile.name.trim()[0] ?? 'A').toUpperCase()}
-                    </Text>
-                  </View>
-                )}
-                <View style={[styles.photoBadge, { backgroundColor: theme.primary }]}>
-                  <Camera size={16} color={theme.onPrimary} />
-                </View>
+    <View style={styles.metasWrap}>
+      <SettingsScroll extraPadding={96}>
+        {loading ? null : data.habits.length === 0 ? (
+          <Text style={[styles.emptyText, { color: theme.textMuted }]}>
+            Você ainda não tem metas. Toque no botão + para criar a primeira.
+          </Text>
+        ) : (
+          data.habits.map((habit) => (
+            <View key={habit.id} style={[styles.metasCard, { backgroundColor: theme.cardAlt, borderColor: theme.border }]}>
+              <View style={[styles.iconWrap, { backgroundColor: `${habit.color}22` }]}>
+                <Text style={styles.iconText}>{habit.icon}</Text>
+              </View>
+              <Text style={[styles.metasCardName, { color: theme.text }]}>{habit.name}</Text>
+              <Pressable style={styles.iconButton} onPress={() => openEdit(habit)}>
+                <Pencil size={20} color={theme.blue} />
               </Pressable>
-              <Text style={[styles.photoHint, { color: theme.textMuted }]}>
-                Toque para escolher uma foto da galeria
-              </Text>
-            </View>
-
-            <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Nome</Text>
-            <TextInput
-              style={[
-                styles.input,
-                { borderColor: theme.border, color: theme.text, backgroundColor: theme.cardAlt },
-              ]}
-              value={name}
-              onChangeText={setName}
-              placeholder="Seu nome"
-              placeholderTextColor={theme.textMuted}
-            />
-
-            <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>@usuário</Text>
-            <TextInput
-              style={[
-                styles.input,
-                { borderColor: theme.border, color: theme.text, backgroundColor: theme.cardAlt },
-              ]}
-              value={username}
-              onChangeText={(t) => setUsername(t.replace(/\s/g, ''))}
-              autoCapitalize="none"
-              placeholder="ex: joao_silva"
-              placeholderTextColor={theme.textMuted}
-            />
-
-            <Pressable
-              style={[styles.saveButton, { backgroundColor: theme.primary }]}
-              onPress={saveProfile}
-            >
-              <Text style={[styles.saveButtonText, { color: theme.onPrimary }]}>Salvar perfil</Text>
-            </Pressable>
-
-            <Text style={[styles.section, { color: theme.textMuted }]}>Tema</Text>
-            <View style={styles.themeRow}>
-              <Pressable
-                style={[
-                  styles.themeButton,
-                  { borderColor: theme.border },
-                  !isDark && { backgroundColor: theme.primarySoft, borderColor: theme.primary },
-                ]}
-                onPress={() => setTheme('light')}
-              >
-                <Text style={[styles.themeButtonText, { color: theme.text }]}>Claro</Text>
-              </Pressable>
-              <Pressable
-                style={[
-                  styles.themeButton,
-                  { borderColor: theme.border },
-                  isDark && { backgroundColor: theme.primarySoft, borderColor: theme.primary },
-                ]}
-                onPress={() => setTheme('dark')}
-              >
-                <Text style={[styles.themeButtonText, { color: theme.text }]}>Escuro</Text>
+              <Pressable style={styles.iconButton} onPress={() => confirmRemove(habit)}>
+                <Trash2 size={20} color={theme.red} />
               </Pressable>
             </View>
+          ))
+        )}
+      </SettingsScroll>
 
-            <Text style={[styles.section, { color: theme.textMuted }]}>Estilo de Fonte</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.fontRow}
-            >
-              {FONT_OPTIONS.map((option) => {
-                const selected = fontFamily === option.id;
-                return (
-                  <Pressable
-                    key={option.id}
-                    style={[
-                      styles.fontCard,
-                      { backgroundColor: theme.cardAlt, borderColor: theme.border },
-                      selected && { borderColor: theme.primary, borderWidth: 3 },
-                    ]}
-                    onPress={() => setFontFamily(option.id)}
-                  >
-                    <Text style={[styles.fontPreview, { fontFamily: option.previewFamily, color: theme.text }]}>
-                      {option.label}
-                    </Text>
-                    {selected && (
-                      <Text style={[styles.fontSelected, { color: theme.primary }]}>Selecionada</Text>
-                    )}
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-
-            <Text style={[styles.section, { color: theme.textMuted }]}>Bloqueios de Ofensiva</Text>
-            <View style={[styles.freezeCard, { backgroundColor: theme.blueSoft }]}>
-              <Snowflake size={28} color={theme.blue} />
-              <Text style={[styles.freezeInfo, { color: theme.text }]}>
-                {data.freezes} de {MAX_FREEZES} bloqueios · Ofensiva atual: {streak}
-              </Text>
-              <Text style={[styles.freezeHint, { color: theme.textMuted }]}>
-                Protege sua ofensiva se você perder um dia.
-              </Text>
-            </View>
-            <Pressable
-              style={[styles.buyButton, { backgroundColor: canBuy ? theme.primary : theme.track }]}
-              onPress={buyFreeze}
-              disabled={!canBuy}
-            >
-              <Text style={[styles.buyButtonText, { color: theme.onPrimary }]}>
-                {canBuy ? `Comprar bloqueio (${FREEZE_COST} XP)` : 'XP insuficiente ou limite atingido'}
-              </Text>
-            </Pressable>
-
-            <Pressable style={styles.closeButton} onPress={onClose}>
-              <Text style={[styles.closeButtonText, { color: theme.blue }]}>Fechar</Text>
-            </Pressable>
-          </ScrollView>
-        </Pressable>
+      <Pressable style={[styles.metasFab, { backgroundColor: theme.primary }]} onPress={openNew}>
+        <Plus size={24} color={theme.onPrimary} />
       </Pressable>
-    </Modal>
+
+      <Modal visible={draft !== null} transparent animationType="fade">
+        <Pressable style={[styles.modalBackdrop, { backgroundColor: theme.overlay }]} onPress={() => setDraft(null)}>
+          <Pressable style={[styles.modalCard, { backgroundColor: theme.card }]} onPress={() => {}}>
+            {draft && (
+              <>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>{draft.id ? 'Editar meta' : 'Nova meta'}</Text>
+                <TextInput
+                  style={[styles.input, { borderColor: theme.border, color: theme.text, backgroundColor: theme.cardAlt }]}
+                  placeholder="Ex.: Beber 2L de água"
+                  placeholderTextColor={theme.textMuted}
+                  value={draft.name}
+                  onChangeText={(name) => setDraft({ ...draft, name })}
+                  maxLength={60}
+                />
+
+                <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>Ícone</Text>
+                <View style={styles.optionGrid}>
+                  {HABIT_ICONS.map((icon) => (
+                    <Pressable
+                      key={icon}
+                      style={[
+                        styles.option,
+                        { borderColor: theme.border, backgroundColor: theme.cardAlt },
+                        draft.icon === icon && { borderColor: theme.primary, backgroundColor: theme.primarySoft },
+                      ]}
+                      onPress={() => setDraft({ ...draft, icon })}
+                    >
+                      <Text style={styles.optionText}>{icon}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+
+                <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>Cor</Text>
+                <View style={styles.colorRow}>
+                  {HABIT_COLORS.map((color) => (
+                    <Pressable
+                      key={color}
+                      style={[
+                        styles.colorDot,
+                        { backgroundColor: color },
+                        draft.color === color && { borderWidth: 3, borderColor: theme.text },
+                      ]}
+                      onPress={() => setDraft({ ...draft, color })}
+                    />
+                  ))}
+                </View>
+
+                <View style={styles.modalActions}>
+                  <Pressable style={[styles.button, { backgroundColor: theme.cardAlt }]} onPress={() => setDraft(null)}>
+                    <Text style={[styles.buttonSecondaryText, { color: theme.textMuted }]}>Cancelar</Text>
+                  </Pressable>
+                  <Pressable style={[styles.button, { backgroundColor: theme.primary }]} onPress={save}>
+                    <Text style={[styles.buttonPrimaryText, { color: theme.onPrimary }]}>Salvar</Text>
+                  </Pressable>
+                </View>
+              </>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
+function LembretesTab() {
+  const { data, theme, streak, buyFreeze } = useHabitData();
+  const canBuy = data.freezes < MAX_FREEZES && data.xp >= FREEZE_COST;
+
+  return (
+    <SettingsScroll>
+      <Text style={[styles.section, { color: theme.textMuted }]}>Bloqueios de Ofensiva</Text>
+      <View style={[styles.freezeCard, { backgroundColor: theme.blueSoft }]}>
+        <Snowflake size={28} color={theme.blue} />
+        <Text style={[styles.freezeInfo, { color: theme.text }]}>
+          {data.freezes} de {MAX_FREEZES} bloqueios · Ofensiva atual: {streak}
+        </Text>
+        <Text style={[styles.freezeHint, { color: theme.textMuted }]}>Protege sua ofensiva se você perder um dia.</Text>
+      </View>
+      <Pressable
+        style={[styles.buyButton, { backgroundColor: canBuy ? theme.primary : theme.track }]}
+        onPress={buyFreeze}
+        disabled={!canBuy}
+      >
+        <Text style={[styles.buyButtonText, { color: theme.onPrimary }]}>
+          {canBuy ? `Comprar bloqueio (${FREEZE_COST} XP)` : 'XP insuficiente ou limite atingido'}
+        </Text>
+      </Pressable>
+    </SettingsScroll>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
+  backdrop: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     maxHeight: '88%',
     flexShrink: 1,
   },
-  scroll: {
-    flexGrow: 1,
-  },
-  scrollContent: {
-    padding: 20,
-    paddingBottom: 60,
-    gap: 12,
-    flexGrow: 1,
-  },
   sheetTitle: {
     fontFamily: 'Inter-ExtraBold',
     fontSize: 22,
     paddingHorizontal: 20,
     paddingTop: 20,
+  },
+  tabRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+  },
+  tabButton: {
+    flex: 1,
+    borderRadius: 12,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  tabText: {
+    fontFamily: 'Inter-Bold',
+    fontSize: 13,
+  },
+  scrollWrap: {
+    flex: 1,
+    minHeight: 320,
+  },
+  scroll: { flexGrow: 1 },
+  scrollContent: { padding: 20, paddingBottom: 60, gap: 12, flexGrow: 1 },
+  scrollArrow: {
+    position: 'absolute',
+    bottom: 16,
+    alignSelf: 'center',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
   },
   section: {
     fontFamily: 'Inter-Bold',
@@ -233,22 +512,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  photo: {
-    width: 108,
-    height: 108,
-    borderRadius: 54,
+  photoRingStatic: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    overflow: 'hidden',
+    borderWidth: 2,
   },
+  photo: { width: 96, height: 96, borderRadius: 48 },
   photoPlaceholder: {
-    width: 108,
-    height: 108,
-    borderRadius: 54,
+    width: 96,
+    height: 96,
+    borderRadius: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  photoInitial: {
-    fontFamily: 'Inter-ExtraBold',
-    fontSize: 40,
-  },
+  photoInitial: { fontFamily: 'Inter-ExtraBold', fontSize: 36 },
   photoBadge: {
     position: 'absolute',
     right: 0,
@@ -265,6 +544,26 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter-Regular',
     fontSize: 12,
     textAlign: 'center',
+  },
+  profileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    padding: 14,
+    borderRadius: 18,
+    borderWidth: 2,
+  },
+  profileInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  profileName: {
+    fontFamily: 'Inter-ExtraBold',
+    fontSize: 20,
+  },
+  profileUsername: {
+    fontFamily: 'Inter-Regular',
+    fontSize: 14,
   },
   fieldLabel: {
     fontFamily: 'Inter-Bold',
@@ -289,10 +588,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter-ExtraBold',
     fontSize: 15,
   },
-  themeRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
+  themeRow: { flexDirection: 'row', gap: 12 },
   themeButton: {
     flex: 1,
     borderWidth: 2,
@@ -300,15 +596,8 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     alignItems: 'center',
   },
-  themeButtonText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 15,
-  },
-  fontRow: {
-    flexDirection: 'row',
-    gap: 10,
-    paddingRight: 16,
-  },
+  themeButtonText: { fontFamily: 'Inter-Bold', fontSize: 15 },
+  fontRow: { flexDirection: 'row', gap: 10, paddingRight: 16 },
   fontCard: {
     width: 170,
     borderRadius: 14,
@@ -317,23 +606,10 @@ const styles = StyleSheet.create({
     gap: 6,
     justifyContent: 'center',
   },
-  fontPreview: {
-    fontSize: 19,
-    lineHeight: 26,
-  },
-  fontSelected: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 11,
-  },
-  freezeCard: {
-    borderRadius: 16,
-    padding: 14,
-    gap: 4,
-  },
-  freezeInfo: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 14,
-  },
+  fontPreview: { fontSize: 19, lineHeight: 26 },
+  fontSelected: { fontFamily: 'Inter-Bold', fontSize: 11 },
+  freezeCard: { borderRadius: 16, padding: 14, gap: 4 },
+  freezeInfo: { fontFamily: 'Inter-Bold', fontSize: 14 },
   freezeHint: {
     fontFamily: 'Inter-Regular',
     fontSize: 12,
@@ -344,16 +620,93 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     alignItems: 'center',
   },
-  buyButtonText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 15,
-  },
-  closeButton: {
+  buyButtonText: { fontFamily: 'Inter-Bold', fontSize: 15 },
+  metasWrap: { flex: 1 },
+  metasCard: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
+    gap: 12,
+    padding: 14,
+    borderRadius: 18,
+    borderWidth: 2,
   },
-  closeButtonText: {
-    fontFamily: 'Inter-Bold',
+  iconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconText: { fontSize: 22 },
+  metasCardName: {
+    flex: 1,
+    fontFamily: 'Inter-SemiBold',
     fontSize: 16,
   },
+  iconButton: { padding: 8 },
+  metasFab: {
+    position: 'absolute',
+    right: 20,
+    bottom: 24,
+    width: 52,
+    height: 52,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyText: {
+    fontFamily: 'Inter-Regular',
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+    marginTop: 32,
+  },
+  modalBackdrop: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 420,
+    borderRadius: 24,
+    padding: 20,
+  },
+  modalTitle: {
+    fontFamily: 'Inter-ExtraBold',
+    fontSize: 20,
+    marginBottom: 14,
+  },
+  sectionLabel: {
+    fontFamily: 'Inter-Bold',
+    fontSize: 13,
+    marginBottom: 8,
+  },
+  optionGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 16,
+  },
+  option: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  optionText: { fontSize: 20 },
+  colorRow: { flexDirection: 'row', gap: 12, marginBottom: 20 },
+  colorDot: { width: 36, height: 36, borderRadius: 18 },
+  modalActions: { flexDirection: 'row', gap: 12 },
+  button: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 14,
+    alignItems: 'center',
+  },
+  buttonPrimaryText: { fontFamily: 'Inter-Bold', fontSize: 16 },
+  buttonSecondaryText: { fontFamily: 'Inter-Bold', fontSize: 16 },
 });
