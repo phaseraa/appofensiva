@@ -1,6 +1,10 @@
+import { useCallback } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import LottieView from 'lottie-react-native';
+import { useAudioPlayer } from 'expo-audio';
 import type { ThemeColors } from '@/lib/theme';
+import confirmSound from '@/assets/sounds/confirm.wav';
+import tapSound from '@/assets/sounds/tap.wav';
 
 interface ConfirmCompleteModalProps {
   visible: boolean;
@@ -16,11 +20,26 @@ export function ConfirmCompleteModal({
   onConfirm,
   onCancel,
 }: ConfirmCompleteModalProps) {
+  const confirmPlayer = useAudioPlayer(confirmSound);
+  const tapPlayer = useAudioPlayer(tapSound);
+
+  const playConfirm = useCallback(() => {
+    confirmPlayer.seekTo(0);
+    confirmPlayer.play();
+    onConfirm();
+  }, [confirmPlayer, onConfirm]);
+
+  const playCancel = useCallback(() => {
+    tapPlayer.seekTo(0);
+    tapPlayer.play();
+    onCancel();
+  }, [tapPlayer, onCancel]);
+
   if (!visible) return null;
 
   return (
     <Modal visible transparent statusBarTranslucent>
-      <Pressable style={[styles.backdrop, { backgroundColor: theme.overlay }]} onPress={onCancel}>
+      <Pressable style={[styles.backdrop, { backgroundColor: theme.overlay }]} onPress={playCancel}>
         <Pressable
           style={[styles.card, { backgroundColor: theme.card }]}
           onPress={() => {}}
@@ -36,7 +55,7 @@ export function ConfirmCompleteModal({
           <View style={styles.buttons}>
             <Pressable
               style={[styles.button, { borderColor: theme.border }]}
-              onPress={onCancel}
+              onPress={playCancel}
             >
               <Text style={[styles.cancelText, { color: theme.textMuted }]}>NAO, cancelar</Text>
             </Pressable>
@@ -46,7 +65,7 @@ export function ConfirmCompleteModal({
                 styles.button3d,
                 { backgroundColor: theme.primary, borderBottomColor: theme.primaryDark },
               ]}
-              onPress={onConfirm}
+              onPress={playConfirm}
             >
               <Text style={[styles.confirmText, { color: theme.onPrimary }]}>SIM, terminei</Text>
             </Pressable>
