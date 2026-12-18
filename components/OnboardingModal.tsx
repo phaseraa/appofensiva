@@ -52,7 +52,6 @@ export function OnboardingModal() {
                 <LottieView
                   source={require('@/assets/animations/gatomaca.json')}
                   autoPlay
-                  renderMode="HARDWARE"
                   loop
                   style={styles.introLottie}
                 />

@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -99,7 +99,7 @@ export function HabitPath({
         style={styles.scroll}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
-        scrollEventThrottle={32}
+        scrollEventThrottle={16}
         onScroll={handleScroll}
       >
         {entries.map((entry, index) => {
@@ -211,7 +211,7 @@ function PathConnector({
   );
 }
 
-const ScrollHint = memo(function ScrollHint({ theme, onPress }: { theme: ThemeColors; onPress: () => void }) {
+function ScrollHint({ theme, onPress }: { theme: ThemeColors; onPress: () => void }) {
   const offset = useSharedValue(0);
 
   useEffect(() => {
@@ -240,9 +240,9 @@ const ScrollHint = memo(function ScrollHint({ theme, onPress }: { theme: ThemeCo
       </Pressable>
     </Animated.View>
   );
-});
+}
 
-const PathNode = memo(function PathNode({
+function PathNode({
   name,
   icon,
   done,
@@ -326,7 +326,7 @@ const PathNode = memo(function PathNode({
       </Pressable>
     </View>
   );
-});
+}
 
 const NODE = 84;
 

@@ -31,7 +31,7 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
       mediaTypes: ['images'],
       allowsEditing: true,
       aspect: [1, 1],
-      quality: 0.7,
+      quality: 0.5,
     });
     if (!result.canceled && result.assets.length > 0) {
       setProfilePhoto(result.assets[0].uri);
@@ -53,7 +53,6 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
             nestedScrollEnabled
-            scrollEventThrottle={32}
           >
             <Text style={[styles.section, { color: theme.textMuted }]}>Perfil</Text>
             <View style={styles.photoSection}>

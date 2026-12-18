@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import LottieView from 'lottie-react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
-import { useIsFocused } from '@react-navigation/native';
 import { Plus, Snowflake } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
 import { AppHeader } from '@/components/AppHeader';
@@ -34,7 +33,6 @@ export default function HojeScreen() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pendingHabit, setPendingHabit] = useState<Habit | null>(null);
   const [celebrate, setCelebrate] = useState(false);
-  const isFocused = useIsFocused();
 
   // Quando o dia fecha (última tarefa confirmada), dispara a comemoração.
   // Apenas transições durante a sessão comemoram: reabrir o app com o dia
@@ -53,22 +51,6 @@ export default function HojeScreen() {
       justCompletedRef.current = false;
     }
   }, [loading, dayComplete]);
-
-  const openSettings = useCallback(() => setSettingsOpen(true), []);
-  const closeSettings = useCallback(() => setSettingsOpen(false), []);
-  const handleRequestComplete = useCallback(
-    (id: string) => {
-      const habit = activeHabits.find((h) => h.id === id);
-      if (habit) setPendingHabit(habit);
-    },
-    [activeHabits]
-  );
-  const handleConfirm = useCallback(() => {
-    if (pendingHabit) completeHabit(pendingHabit.id);
-    setPendingHabit(null);
-  }, [pendingHabit, completeHabit]);
-  const handleCancel = useCallback(() => setPendingHabit(null), []);
-  const closeCelebrate = useCallback(() => setCelebrate(false), []);
 
   const entries = useMemo(
     () =>
@@ -89,19 +71,16 @@ export default function HojeScreen() {
   return (
     <View style={[styles.safe, { backgroundColor: theme.background }]}>
       <View pointerEvents="none" style={styles.lottieBackground}>
-        {isFocused && (
-          <LottieView
-            source={require('@/assets/animations/gatofundo.json')}
-            autoPlay
-            renderMode="HARDWARE"
-            loop
-            resizeMode="cover"
-            style={{ flex: 1, opacity: 0.3 }}
-          />
-        )}
+        <LottieView
+          source={require('@/assets/animations/gatofundo.json')}
+          autoPlay
+          loop
+          resizeMode="cover"
+          style={{ flex: 1, opacity: 0.3 }}
+        />
       </View>
       <View style={styles.contentLayer}>
-        <AppHeader onOpenSettings={openSettings} />
+        <AppHeader onOpenSettings={() => setSettingsOpen(true)} />
 
         {loading ? null : activeHabits.length === 0 ? (
           <EmptyState theme={theme} />
@@ -113,7 +92,10 @@ export default function HojeScreen() {
                 theme={theme}
                 isChestOpen={isChestOpen}
                 openChest={openChest}
-                requestComplete={handleRequestComplete}
+                requestComplete={(id) => {
+                  const habit = activeHabits.find((h) => h.id === id);
+                  if (habit) setPendingHabit(habit);
+                }}
               />
             </Animated.View>
             <View pointerEvents="box-none" style={styles.mascotOverlay}>
@@ -123,19 +105,22 @@ export default function HojeScreen() {
         )}
       </View>
 
-      <SettingsModal visible={settingsOpen} onClose={closeSettings} />
+      <SettingsModal visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
       <ConfirmCompleteModal
         visible={pendingHabit !== null}
         habitName={pendingHabit?.name ?? ''}
         theme={theme}
-        onConfirm={handleConfirm}
-        onCancel={handleCancel}
+        onConfirm={() => {
+          if (pendingHabit) completeHabit(pendingHabit.id);
+          setPendingHabit(null);
+        }}
+        onCancel={() => setPendingHabit(null)}
       />
 
       <CelebrationModal
         visible={celebrate}
-        onClose={closeCelebrate}
+        onClose={() => setCelebrate(false)}
         theme={theme}
         streak={streak}
         xpGained={activeHabits.length * XP_PER_TASK + XP_DAY_BONUS}
@@ -153,7 +138,6 @@ function EmptyState({ theme }: { theme: ReturnType<typeof useHabitData>['theme']
       <LottieView
         source={require('@/assets/animations/nadaainda.json')}
         autoPlay
-        renderMode="HARDWARE"
         loop
         style={styles.emptyCat}
       />
@@ -191,12 +175,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 48,
     paddingHorizontal: 24,
-    gap: 2,
+    gap: 8,
   },
   emptyCat: {
     width: 180,
     height: 180,
-    marginBottom: -16,
   },
   emptyTitle: {
     fontFamily: 'Inter-ExtraBold',
