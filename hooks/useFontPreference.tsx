@@ -5,19 +5,41 @@ import {
   useEffect,
   useMemo,
   useState,
-  type ComponentProps,
-  type ComponentRef,
   type ReactNode,
 } from 'react';
-import { forwardRef } from 'react';
+import { loadAsync as loadFontAsync, unloadAsync as unloadFontAsync } from 'expo-font';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  StyleSheet,
-  Text as ImportedText,
-  TextInput as ImportedTextInput,
-  type StyleProp,
-  type TextStyle,
-} from 'react-native';
+  Nunito_400Regular,
+  Nunito_600SemiBold,
+  Nunito_700Bold,
+  Nunito_800ExtraBold,
+} from '@expo-google-fonts/nunito';
+import {
+  PlayfairDisplay_400Regular,
+  PlayfairDisplay_600SemiBold,
+  PlayfairDisplay_700Bold,
+  PlayfairDisplay_900Black,
+} from '@expo-google-fonts/playfair-display';
+import {
+  BitcountGridDouble_400Regular,
+  BitcountGridDouble_600SemiBold,
+  BitcountGridDouble_700Bold,
+  BitcountGridDouble_800ExtraBold,
+} from '@expo-google-fonts/bitcount-grid-double';
+import {
+  RobotoCondensed_400Regular,
+  RobotoCondensed_600SemiBold,
+  RobotoCondensed_700Bold,
+} from '@expo-google-fonts/roboto-condensed';
+import { ArchivoBlack_400Regular } from '@expo-google-fonts/archivo-black';
+import {
+  Poppins_400Regular,
+  Poppins_600SemiBold,
+  Poppins_700Bold,
+  Poppins_800ExtraBold,
+} from '@expo-google-fonts/poppins';
+import { Sevillana_400Regular } from '@expo-google-fonts/sevillana';
 
 const FONT_STORAGE_KEY = '@app_font_family';
 
@@ -40,64 +62,65 @@ interface FontWeights {
   extraBold: string;
 }
 
-const ALIAS_SOURCES: Record<FontOptionId, FontWeights> = {
+// Os valores são os assets reais dos arquivos .ttf (não nomes de fonte):
+// loadFontAsync exige o arquivo, não uma família já registrada.
+const ALIAS_SOURCES: Record<FontOptionId, Record<keyof FontWeights, number | object>> = {
   Nunito: {
-    regular: 'Nunito_400Regular',
-    semiBold: 'Nunito_600SemiBold',
-    bold: 'Nunito_700Bold',
-    extraBold: 'Nunito_800ExtraBold',
+    regular: Nunito_400Regular,
+    semiBold: Nunito_600SemiBold,
+    bold: Nunito_700Bold,
+    extraBold: Nunito_800ExtraBold,
   },
   PlayfairDisplay: {
-    regular: 'PlayfairDisplay_400Regular',
-    semiBold: 'PlayfairDisplay_600SemiBold',
-    bold: 'PlayfairDisplay_700Bold',
-    extraBold: 'PlayfairDisplay_900Black',
+    regular: PlayfairDisplay_400Regular,
+    semiBold: PlayfairDisplay_600SemiBold,
+    bold: PlayfairDisplay_700Bold,
+    extraBold: PlayfairDisplay_900Black,
   },
   BitcountGridDouble: {
-    regular: 'BitcountGridDouble_400Regular',
-    semiBold: 'BitcountGridDouble_600SemiBold',
-    bold: 'BitcountGridDouble_700Bold',
-    extraBold: 'BitcountGridDouble_800ExtraBold',
+    regular: BitcountGridDouble_400Regular,
+    semiBold: BitcountGridDouble_600SemiBold,
+    bold: BitcountGridDouble_700Bold,
+    extraBold: BitcountGridDouble_800ExtraBold,
   },
   RobotoCondensed: {
-    regular: 'RobotoCondensed_400Regular',
-    semiBold: 'RobotoCondensed_600SemiBold',
-    bold: 'RobotoCondensed_700Bold',
-    extraBold: 'RobotoCondensed_700Bold',
+    regular: RobotoCondensed_400Regular,
+    semiBold: RobotoCondensed_600SemiBold,
+    bold: RobotoCondensed_700Bold,
+    extraBold: RobotoCondensed_700Bold,
   },
   ArchivoBlack: {
-    regular: 'ArchivoBlack_400Regular',
-    semiBold: 'ArchivoBlack_400Regular',
-    bold: 'ArchivoBlack_400Regular',
-    extraBold: 'ArchivoBlack_400Regular',
+    regular: ArchivoBlack_400Regular,
+    semiBold: ArchivoBlack_400Regular,
+    bold: ArchivoBlack_400Regular,
+    extraBold: ArchivoBlack_400Regular,
   },
   Poppins: {
-    regular: 'Poppins_400Regular',
-    semiBold: 'Poppins_600SemiBold',
-    bold: 'Poppins_700Bold',
-    extraBold: 'Poppins_800ExtraBold',
+    regular: Poppins_400Regular,
+    semiBold: Poppins_600SemiBold,
+    bold: Poppins_700Bold,
+    extraBold: Poppins_800ExtraBold,
   },
   Sevillana: {
-    regular: 'Sevillana_400Regular',
-    semiBold: 'Sevillana_400Regular',
-    bold: 'Sevillana_400Regular',
-    extraBold: 'Sevillana_400Regular',
+    regular: Sevillana_400Regular,
+    semiBold: Sevillana_400Regular,
+    bold: Sevillana_400Regular,
+    extraBold: Sevillana_400Regular,
   },
 };
 
-// Os estilos do app referenciam Inter-*; o patch global abaixo resolve esses
-// nomes para a fonte escolhida em tempo de renderização, sem editar telas.
-const INTER_WEIGHT_BY_FAMILY: Record<string, keyof FontWeights> = {
-  'Inter-Regular': 'regular',
-  'Inter-SemiBold': 'semiBold',
-  'Inter-Bold': 'bold',
-  'Inter-ExtraBold': 'extraBold',
-};
+// A UI inteira usa Inter-* nos estilos. A fonte escolhida é registrada sob
+// esses mesmos nomes, então todos os textos trocam de fonte sem editar telas.
+const INTER_ALIASES: Array<[keyof FontWeights, string]> = [
+  ['regular', 'Inter-Regular'],
+  ['semiBold', 'Inter-SemiBold'],
+  ['bold', 'Inter-Bold'],
+  ['extraBold', 'Inter-ExtraBold'],
+];
 
-// Captura os componentes originais ANTES do patch do módulo (o acesso via
-// import acontece na avaliação do módulo, então aqui ainda são os originais).
-const OriginalText = ImportedText;
-const OriginalTextInput = ImportedTextInput;
+function isFontOptionId(value: unknown): value is FontOptionId {
+  return typeof value === 'string' && FONT_OPTIONS.some((o) => o.id === value);
+}
 
 interface FontPreferenceContextValue {
   fontFamily: FontOptionId;
@@ -110,60 +133,6 @@ export function useFontPreference(): FontPreferenceContextValue {
   const ctx = useContext(FontPreferenceContext);
   if (!ctx) throw new Error('useFontPreference deve ser usado dentro de FontPreferenceProvider');
   return ctx;
-}
-
-function resolveInterFamily(family: unknown, selected: FontOptionId): string | undefined {
-  if (typeof family !== 'string') return undefined;
-  const weight = INTER_WEIGHT_BY_FAMILY[family];
-  return weight ? ALIAS_SOURCES[selected][weight] : undefined;
-}
-
-function withResolvedFont(style: StyleProp<TextStyle>, selected: FontOptionId): StyleProp<TextStyle> {
-  const flat = StyleSheet.flatten(style) as TextStyle | undefined;
-  const resolved = resolveInterFamily(flat?.fontFamily, selected);
-  if (!resolved || resolved === flat?.fontFamily) return style;
-  return [style, { fontFamily: resolved }];
-}
-
-function useSelectedFont(): FontOptionId {
-  const ctx = useContext(FontPreferenceContext);
-  return ctx?.fontFamily ?? 'Nunito';
-}
-
-function FontAwareText({ style, ...rest }: ComponentProps<typeof OriginalText>) {
-  const selected = useSelectedFont();
-  return <OriginalText {...rest} style={withResolvedFont(style, selected)} />;
-}
-
-const FontAwareTextInput = forwardRef<
-  ComponentRef<typeof OriginalTextInput>,
-  ComponentProps<typeof OriginalTextInput>
->(function FontAwareTextInput({ style, ...rest }, ref) {
-  const selected = useSelectedFont();
-  return <OriginalTextInput {...rest} ref={ref} style={withResolvedFont(style, selected)} />;
-});
-
-declare const require: (id: string) => Record<string, unknown>;
-
-// Substitui Text/TextInput no próprio módulo react-native: qualquer
-// `import { Text } from 'react-native'` passa a renderizar o wrapper, que
-// consome o contexto e re-renderiza quando a fonte muda.
-const RNModule = require('react-native');
-Object.defineProperty(RNModule, 'Text', {
-  value: FontAwareText,
-  configurable: true,
-  enumerable: true,
-  writable: true,
-});
-Object.defineProperty(RNModule, 'TextInput', {
-  value: FontAwareTextInput,
-  configurable: true,
-  enumerable: true,
-  writable: true,
-});
-
-function isFontOptionId(value: unknown): value is FontOptionId {
-  return typeof value === 'string' && FONT_OPTIONS.some((o) => o.id === value);
 }
 
 export function FontPreferenceProvider({ children }: { children: ReactNode }) {
@@ -179,6 +148,25 @@ export function FontPreferenceProvider({ children }: { children: ReactNode }) {
       }
     })();
   }, []);
+
+  // Troca em tempo real: re-registra a fonte escolhida sob os apelidos Inter-*.
+  useEffect(() => {
+    const sources = ALIAS_SOURCES[fontFamily];
+    (async () => {
+      for (const [weight, alias] of INTER_ALIASES) {
+        try {
+          await unloadFontAsync(alias);
+        } catch {
+          // ainda não registrada: segue para o registro
+        }
+        try {
+          await loadFontAsync(alias, sources[weight]);
+        } catch {
+          // mantém o apelido anterior em caso de falha
+        }
+      }
+    })();
+  }, [fontFamily]);
 
   const setFontFamily = useCallback((id: FontOptionId) => {
     setFontFamilyState(id);
