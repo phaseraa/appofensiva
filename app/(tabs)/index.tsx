@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { BlurView } from 'expo-blur';
 import LottieView from 'lottie-react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { Plus, Snowflake } from 'lucide-react-native';
@@ -26,6 +27,7 @@ export default function HojeScreen() {
     activeHabits,
     progress,
     todayRecord,
+    isDark,
     isChestOpen,
     openChest,
     completeHabit,
@@ -99,6 +101,12 @@ export default function HojeScreen() {
               />
             </Animated.View>
             <View pointerEvents="box-none" style={styles.mascotOverlay}>
+              <BlurView
+                pointerEvents="none"
+                intensity={40}
+                tint={isDark ? 'dark' : 'light'}
+                style={styles.mascotFrost}
+              />
               <CatMascot mood={catMood} theme={theme} />
             </View>
           </View>
@@ -170,6 +178,10 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     alignItems: 'center',
+    overflow: 'hidden',
+  },
+  mascotFrost: {
+    ...StyleSheet.absoluteFill,
   },
   empty: {
     alignItems: 'center',
