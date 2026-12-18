@@ -145,7 +145,12 @@ export default function HojeScreen() {
 function EmptyState({ theme }: { theme: ReturnType<typeof useHabitData>['theme'] }) {
   return (
     <Animated.View entering={FadeInDown} style={styles.empty}>
-      <Text style={styles.emptyCat}>🐱</Text>
+      <LottieView
+        source={require('@/assets/animations/nadaainda.json')}
+        autoPlay
+        loop
+        style={styles.emptyCat}
+      />
       <Text style={[styles.emptyTitle, { color: theme.text }]}>Nenhuma meta ainda</Text>
       <Text style={[styles.emptyText, { color: theme.textMuted }]}>
         Crie sua primeira meta diária na aba Metas e comece sua ofensiva!
@@ -193,7 +198,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   emptyCat: {
-    fontSize: 56,
+    width: 180,
+    height: 180,
   },
   emptyTitle: {
     fontFamily: 'Inter-ExtraBold',
