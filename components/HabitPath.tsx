@@ -6,6 +6,9 @@ import Animated, {
   withSpring,
   withSequence,
   withDelay,
+  withRepeat,
+  withTiming,
+  Easing,
 } from 'react-native-reanimated';
 import { Check, Lock } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
@@ -65,14 +68,13 @@ export function HabitPath({
   requestComplete,
 }: HabitPathProps) {
   // Índice do primeiro nó de meta ainda não concluído; anteriores estão liberados.
-  const firstUndone = entries.findIndex(
-    (e) => e.type === 'habit' && !e.done
-  );
+  const firstUndone = entries.findIndex((e) => e.type === 'habit' && !e.done);
 
   return (
     <View style={styles.wrap}>
       {entries.map((entry, index) => {
-        const offset = index % 2 === 0 ? -1 : 1;
+        // Curva sinuosa: desloca alternando esquerda/direita descendo a trilha.
+        const sway = index % 2 === 0 ? -46 : 46;
         const unlocked = firstUndone === -1 || index <= firstUndone;
 
         if (entry.type === 'chest') {
@@ -83,9 +85,9 @@ export function HabitPath({
             .filter((e): e is PathItem => e.type === 'habit');
           const blockDone = habitsBefore.every((h) => h.done);
           return (
-            <View key={`chest-${entry.chestKey}`} style={[styles.row, { zIndex: 10 }]}>
+            <View key={`chest-${entry.chestKey}`} style={styles.row}>
               <ChestNode
-                offset={offset}
+                sway={sway}
                 opened={opened || (blockDone && index < firstUndone)}
                 canOpen={blockDone && !opened && (firstUndone === -1 || index < firstUndone)}
                 theme={theme}
@@ -100,10 +102,10 @@ export function HabitPath({
             <PathNode
               name={entry.habit.name}
               icon={entry.habit.icon}
-              color={entry.habit.color}
               done={entry.done}
+              current={firstUndone === index}
               unlocked={unlocked}
-              offset={offset}
+              sway={sway}
               theme={theme}
               onPress={() => !entry.done && requestComplete(entry.habit.id)}
             />
@@ -117,23 +119,24 @@ export function HabitPath({
 function PathNode({
   name,
   icon,
-  color,
   done,
+  current,
   unlocked,
-  offset,
+  sway,
   theme,
   onPress,
 }: {
   name: string;
   icon: string;
-  color: string;
   done: boolean;
+  current: boolean;
   unlocked: boolean;
-  offset: number;
+  sway: number;
   theme: ThemeColors;
   onPress: () => void;
 }) {
   const scale = useSharedValue(1);
+  const press = useSharedValue(0);
 
   useEffect(() => {
     if (done) {
@@ -144,111 +147,154 @@ function PathNode({
     }
   }, [done, scale]);
 
-  const style = useAnimatedStyle(() => ({
+  // Anel pulsante suave indicando a tarefa atual.
+  const pulse = useSharedValue(0);
+  useEffect(() => {
+    if (current && !done) {
+      pulse.value = withRepeat(
+        withSequence(
+          withTiming(1, { duration: 900, easing: Easing.out(Easing.ease) }),
+          withTiming(0, { duration: 900, easing: Easing.in(Easing.ease) })
+        ),
+        -1,
+        false
+      );
+    } else {
+      pulse.value = 0;
+    }
+  }, [current, done, pulse]);
+
+  const popStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
 
-  const translateY = offset * 26;
+  const ringStyle = useAnimatedStyle(() => ({
+    opacity: 0.65 * pulse.value,
+    transform: [{ scale: 1 + 0.12 * pulse.value }],
+  }));
+
+  const pressStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: press.value * 5 }],
+  }));
+
+  const face = done ? theme.yellow : unlocked ? theme.blue : theme.track;
+  const faceDark = done ? '#E5A400' : unlocked ? theme.primaryDark : '#C6C9CC';
 
   return (
-    <Pressable onPress={() => unlocked && onPress()} disabled={!unlocked}>
-      <Animated.View
-        style={[
-          styles.node,
-          {
-            borderColor: done ? color : theme.border,
-            backgroundColor: done ? color : theme.card,
-            transform: [{ translateY }],
-            opacity: unlocked ? 1 : 0.75,
-          },
-          style,
-        ]}
+    <View style={{ transform: [{ translateX: sway }] }}>
+      <Pressable
+        onPress={() => unlocked && !done && onPress()}
+        disabled={!unlocked || done}
+        onPressIn={() => {
+          press.value = withSpring(1);
+        }}
+        onPressOut={() => {
+          press.value = withSpring(0);
+        }}
       >
-        <View style={[styles.nodeIcon, { backgroundColor: done ? 'rgba(255,255,255,0.2)' : `${color}22` }]}>
-          <Text style={styles.nodeIconText}>{unlocked ? icon : '🔒'}</Text>
-        </View>
-        <Text
-          style={[
-            styles.nodeName,
-            { color: done ? theme.onPrimary : theme.text },
-            !unlocked && { color: theme.textMuted },
-          ]}
-          numberOfLines={2}
-        >
-          {name}
-        </Text>
-        <View
-          style={[
-            styles.check,
-            { borderColor: done ? theme.onPrimary : theme.border },
-            done && { backgroundColor: theme.onPrimary },
-          ]}
-        >
-          {done ? (
-            <Check size={16} color={color} strokeWidth={3.5} />
-          ) : !unlocked ? (
-            <Lock size={14} color={theme.textMuted} />
-          ) : null}
-        </View>
-      </Animated.View>
-      <View style={styles.connectorWrap}>
-        <View style={[styles.connector, { backgroundColor: theme.border }]} />
-      </View>
-    </Pressable>
+        <Animated.View style={[styles.nodeColumn, popStyle]}>
+          {current && !done && (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.pulseRing,
+                { borderColor: theme.blue },
+                ringStyle,
+              ]}
+            />
+          )}
+          <Animated.View style={[styles.capShadow, { backgroundColor: faceDark }, pressStyle]}>
+            <View style={[styles.cap, { backgroundColor: face }]}>
+              {done ? (
+                <Check size={38} color="#FFFFFF" strokeWidth={3.5} />
+              ) : !unlocked ? (
+                <Lock size={28} color="#FFFFFF" strokeWidth={2.5} />
+              ) : (
+                <Text style={styles.nodeIcon}>{icon}</Text>
+              )}
+            </View>
+          </Animated.View>
+          <View
+            style={[
+              styles.pill,
+              { backgroundColor: theme.card, borderColor: theme.border },
+              done && { backgroundColor: theme.yellow, borderColor: '#E5A400' },
+            ]}
+          >
+            <Text
+              style={[
+                styles.pillText,
+                { color: theme.text },
+                !unlocked && { color: theme.textMuted },
+                done && { color: '#7A5C00' },
+              ]}
+              numberOfLines={2}
+            >
+              {name}
+            </Text>
+          </View>
+        </Animated.View>
+      </Pressable>
+    </View>
   );
 }
+
+const NODE = 84;
 
 const styles = StyleSheet.create({
   wrap: {
     alignItems: 'center',
-    gap: 4,
+    gap: 20,
+    paddingBottom: 32,
   },
   row: {
     alignItems: 'center',
-    width: '86%',
   },
-  node: {
-    flexDirection: 'row',
+  nodeColumn: {
     alignItems: 'center',
-    gap: 12,
-    padding: 16,
-    borderRadius: 24,
+    width: 170,
+  },
+  pulseRing: {
+    position: 'absolute',
+    top: -(NODE + 18 - NODE) / 2 - 9,
+    width: NODE + 18,
+    height: NODE + 18,
+    borderRadius: (NODE + 18) / 2,
+    borderWidth: 3,
+  },
+  capShadow: {
+    width: NODE,
+    height: NODE + 6,
+    borderRadius: NODE / 2 + 2,
+    alignItems: 'center',
+  },
+  cap: {
+    width: NODE,
+    height: NODE,
+    borderRadius: NODE / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 2,
-    width: '100%',
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 3,
+    borderColor: 'rgba(255,255,255,0.35)',
   },
   nodeIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 16,
+    fontSize: 34,
+  },
+  pill: {
+    marginTop: 10,
+    minHeight: 34,
+    maxWidth: 150,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  nodeIconText: {
-    fontSize: 24,
-  },
-  nodeName: {
-    flex: 1,
+  pillText: {
     fontFamily: 'Inter-Bold',
-    fontSize: 16,
-    lineHeight: 22,
-  },
-  check: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 2.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  connectorWrap: {
-    height: 18,
-    justifyContent: 'center',
-  },
-  connector: {
-    width: 5,
-    height: 18,
-    borderRadius: 3,
+    fontSize: 13,
+    lineHeight: 17,
+    textAlign: 'center',
   },
 });

@@ -1,26 +1,31 @@
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import LottieView from 'lottie-react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSequence,
   withSpring,
   withDelay,
+  withRepeat,
+  withTiming,
+  Easing,
 } from 'react-native-reanimated';
 import { Zap } from 'lucide-react-native';
 import type { ThemeColors } from '@/lib/theme';
 import { XP_PER_CHEST } from '@/lib/types';
 
 interface ChestNodeProps {
-  offset: number;
+  sway: number;
   opened: boolean;
   canOpen: boolean;
   theme: ThemeColors;
   onOpen: () => void;
 }
 
-export function ChestNode({ offset, opened, canOpen, theme, onOpen }: ChestNodeProps) {
+export function ChestNode({ sway, opened, canOpen, theme, onOpen }: ChestNodeProps) {
   const scale = useSharedValue(1);
+  const press = useSharedValue(0);
 
   useEffect(() => {
     if (opened) {
@@ -28,58 +33,165 @@ export function ChestNode({ offset, opened, canOpen, theme, onOpen }: ChestNodeP
     }
   }, [opened, scale]);
 
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  // Brilho suave (leve pulso) enquanto o baú está disponível para abrir.
+  const glow = useSharedValue(0);
+  useEffect(() => {
+    if (canOpen) {
+      glow.value = withRepeat(
+        withSequence(
+          withTiming(1, { duration: 800, easing: Easing.out(Easing.ease) }),
+          withTiming(0, { duration: 800, easing: Easing.in(Easing.ease) })
+        ),
+        -1,
+        false
+      );
+    } else {
+      glow.value = 0;
+    }
+  }, [canOpen, glow]);
+
+  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+
+  const glowStyle = useAnimatedStyle(() => ({
+    opacity: 0.55 * glow.value,
+    transform: [{ scale: 1 + 0.08 * glow.value }],
+  }));
+
+  const pressStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: press.value * 5 }],
+  }));
 
   return (
-    <Pressable onPress={() => canOpen && onOpen()} disabled={!canOpen}>
-      <Animated.View
-        style={[
-          styles.chest,
-          {
-            backgroundColor: opened ? theme.yellow : theme.blueSoft,
-            borderColor: opened ? theme.orange : theme.border,
-            transform: [{ translateY: offset * 26 }],
-            opacity: canOpen || opened ? 1 : 0.7,
-          },
-          style,
-        ]}
+    <View style={{ transform: [{ translateX: sway }] }}>
+      <Pressable
+        onPress={() => canOpen && onOpen()}
+        disabled={!canOpen}
+        onPressIn={() => {
+          press.value = withSpring(1);
+        }}
+        onPressOut={() => {
+          press.value = withSpring(0);
+        }}
       >
-        <Text style={styles.chestEmoji}>{opened ? '🎉' : '🎁'}</Text>
-        <Text style={[styles.chestLabel, { color: theme.text }]}>
-          {opened ? `+${XP_PER_CHEST} XP coletados` : 'Baú de XP bônus'}
-        </Text>
-        {opened ? (
-          <Zap size={20} color={theme.orange} fill={theme.orange} />
-        ) : (
-          <Text style={[styles.chestAction, { color: canOpen ? theme.primary : theme.textMuted }]}>
-            {canOpen ? 'Abrir' : 'Bloqueado'}
-          </Text>
-        )}
-      </Animated.View>
-    </Pressable>
+        <Animated.View style={[styles.nodeColumn, popStyle]}>
+          {canOpen && (
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.glowRing, { borderColor: theme.yellow }, glowStyle]}
+            />
+          )}
+          <Animated.View style={[styles.capShadow, pressStyle]}>
+            <View
+              style={[
+                styles.cap,
+                {
+                  backgroundColor: opened ? theme.cardAlt : theme.card,
+                  opacity: canOpen || opened ? 1 : 0.6,
+                },
+              ]}
+            >
+              <LottieView
+                source={require('@/assets/animations/gift.json')}
+                autoPlay
+                loop
+                style={styles.lottie}
+              />
+              {opened && (
+                <View style={styles.openedBadge}>
+                  <Zap size={14} color={theme.orange} fill={theme.orange} />
+                </View>
+              )}
+            </View>
+          </Animated.View>
+          <View
+            style={[
+              styles.pill,
+              { backgroundColor: theme.card, borderColor: theme.border },
+              canOpen && { backgroundColor: theme.yellow, borderColor: '#E5A400' },
+            ]}
+          >
+            <Text
+              style={[
+                styles.pillText,
+                { color: theme.text },
+                canOpen && { color: '#7A5C00' },
+                opened && { color: theme.textMuted },
+              ]}
+              numberOfLines={2}
+            >
+              {opened ? `+${XP_PER_CHEST} XP coletados` : canOpen ? `Abrir baú · +${XP_PER_CHEST} XP` : 'Baú bloqueado'}
+            </Text>
+          </View>
+        </Animated.View>
+      </Pressable>
+    </View>
   );
 }
 
+const NODE = 84;
+
 const styles = StyleSheet.create({
-  chest: {
-    flexDirection: 'row',
+  nodeColumn: {
     alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    borderRadius: 22,
+    width: 170,
+  },
+  glowRing: {
+    position: 'absolute',
+    top: -9,
+    width: NODE + 18,
+    height: NODE + 18,
+    borderRadius: (NODE + 18) / 2,
+    borderWidth: 3,
+  },
+  capShadow: {
+    width: NODE,
+    height: NODE + 6,
+    borderRadius: NODE / 2 + 2,
+    alignItems: 'center',
+    backgroundColor: '#E5A400',
+  },
+  cap: {
+    width: NODE,
+    height: NODE,
+    borderRadius: NODE / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 2,
-    width: '100%',
+    borderColor: 'rgba(255,255,255,0.35)',
+    overflow: 'hidden',
   },
-  chestEmoji: {
-    fontSize: 26,
+  lottie: {
+    width: NODE - 16,
+    height: NODE - 16,
   },
-  chestLabel: {
-    flex: 1,
+  openedBadge: {
+    position: 'absolute',
+    right: 8,
+    bottom: 8,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#FF9600',
+  },
+  pill: {
+    marginTop: 10,
+    minHeight: 34,
+    maxWidth: 150,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pillText: {
     fontFamily: 'Inter-Bold',
-    fontSize: 14,
-  },
-  chestAction: {
-    fontFamily: 'Inter-ExtraBold',
     fontSize: 13,
+    lineHeight: 17,
+    textAlign: 'center',
   },
 });
