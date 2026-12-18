@@ -102,6 +102,7 @@ const styles = StyleSheet.create({
   catWrap: {
     width: 150,
     height: 150,
+    marginTop: -12,
     alignItems: 'center',
     justifyContent: 'center',
   },
