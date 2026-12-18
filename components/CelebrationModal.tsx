@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import LottieView from 'lottie-react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -67,6 +68,13 @@ export function CelebrationModal({
             TAREFAS CONCLUÍDAS COM SUCESSO!
           </Text>
 
+          <LottieView
+            source={require('@/assets/animations/gatoatemais.json')}
+            autoPlay
+            loop
+            style={styles.catWave}
+          />
+
           <View style={styles.statsRow}>
             <View style={[styles.statCard, { backgroundColor: theme.orangeSoft }]}>
               <Flame size={22} color={theme.orange} />
@@ -119,6 +127,10 @@ const styles = StyleSheet.create({
     padding: 24,
     alignItems: 'center',
     gap: 14,
+  },
+  catWave: {
+    width: 140,
+    height: 140,
   },
   title: {
     fontFamily: 'Inter-ExtraBold',

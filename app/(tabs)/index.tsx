@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import LottieView from 'lottie-react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { Plus, Snowflake } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
@@ -69,19 +70,29 @@ export default function HojeScreen() {
 
   return (
     <View style={[styles.safe, { backgroundColor: theme.background }]}>
-      <AppHeader onOpenSettings={() => setSettingsOpen(true)} />
-
-      <View style={styles.freezeStrip}>
-        <Snowflake size={16} color={data.freezes > 0 ? theme.blue : theme.track} />
-        <Text style={[styles.freezeText, { color: theme.textMuted }]}>
-          {data.freezes > 0
-            ? `${data.freezes} bloqueio(s) de ofensiva ativo(s)`
-            : 'Sem bloqueios de ofensiva'}
-        </Text>
-        <Text style={[styles.freezeXp, { color: theme.textMuted }]}>
-          +{XP_PER_TASK} XP por tarefa · +{XP_DAY_BONUS} XP ao fechar o dia
-        </Text>
+      <View pointerEvents="none" style={styles.lottieBackground}>
+        <LottieView
+          source={require('@/assets/animations/gatofundo.json')}
+          autoPlay
+          loop
+          resizeMode="cover"
+          style={{ flex: 1, opacity: 0.3 }}
+        />
       </View>
+      <View style={styles.contentLayer}>
+        <AppHeader onOpenSettings={() => setSettingsOpen(true)} />
+
+        <View style={styles.freezeStrip}>
+          <Snowflake size={16} color={data.freezes > 0 ? theme.blue : theme.track} />
+          <Text style={[styles.freezeText, { color: theme.textMuted }]}>
+            {data.freezes > 0
+              ? `${data.freezes} bloqueio(s) de ofensiva ativo(s)`
+              : 'Sem bloqueios de ofensiva'}
+          </Text>
+          <Text style={[styles.freezeXp, { color: theme.textMuted }]}>
+            +{XP_PER_TASK} XP por tarefa · +{XP_DAY_BONUS} XP ao fechar o dia
+          </Text>
+        </View>
 
       {loading ? null : activeHabits.length === 0 ? (
         <EmptyState theme={theme} />
@@ -102,6 +113,7 @@ export default function HojeScreen() {
           </Animated.View>
         </>
       )}
+      </View>
 
       <SettingsModal visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
@@ -145,6 +157,14 @@ function EmptyState({ theme }: { theme: ReturnType<typeof useHabitData>['theme']
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
+  },
+  lottieBackground: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 0,
+  },
+  contentLayer: {
+    flex: 1,
+    zIndex: 1,
   },
   freezeStrip: {
     flexDirection: 'row',
