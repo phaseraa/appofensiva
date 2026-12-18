@@ -1,5 +1,13 @@
 import { useEffect, useMemo } from 'react';
-import Animated, { useSharedValue, withRepeat, withSpring } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { View, Text, StyleSheet } from 'react-native';
 import LottieView from 'lottie-react-native';
 import type { ThemeColors } from '@/lib/theme';
@@ -15,10 +23,14 @@ const MESSAGES: Record<CatMood, string[]> = {
 interface CatMascotProps {
   mood: CatMood;
   theme: ThemeColors;
+  /** Contador de tarefas confirmadas: muda a cada conclusão e dispara a reação. */
+  completedCount: number;
 }
 
-export function CatMascot({ mood, theme }: CatMascotProps) {
+export function CatMascot({ mood, theme, completedCount }: CatMascotProps) {
   const breathe = useSharedValue(1);
+  const hop = useSharedValue(0);
+  const wiggle = useSharedValue(0);
 
   useEffect(() => {
     breathe.value = withRepeat(
@@ -27,6 +39,33 @@ export function CatMascot({ mood, theme }: CatMascotProps) {
       true
     );
   }, [breathe]);
+
+  // A cada tarefa confirmada o gatinho dá um pulinho e balança de alegria.
+  useEffect(() => {
+    if (completedCount === 0) return;
+    hop.value = withSequence(
+      withTiming(-14, { duration: 160 }),
+      withSpring(0, { damping: 7, stiffness: 130 }),
+      withTiming(-7, { duration: 110 }),
+      withSpring(0, { damping: 9, stiffness: 120 })
+    );
+    wiggle.value = withDelay(
+      320,
+      withSequence(
+        withTiming(6, { duration: 90 }),
+        withTiming(-6, { duration: 90 }),
+        withTiming(3, { duration: 80 }),
+        withTiming(0, { duration: 80 })
+      )
+    );
+  }, [completedCount, hop, wiggle]);
+
+  const hopStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: hop.value },
+      { rotate: `${wiggle.value}deg` },
+    ],
+  }));
 
   const message = useMemo(() => {
     const list = MESSAGES[mood];
@@ -46,7 +85,7 @@ export function CatMascot({ mood, theme }: CatMascotProps) {
         </View>
         <View style={[styles.tailWrap, { backgroundColor: theme.card, borderColor: theme.text }]} />
       </View>
-      <Animated.View style={[{ transform: [{ scale: breathe.value }] }, styles.catWrap]}>
+      <Animated.View style={[{ transform: [{ scale: breathe.value }] }, hopStyle, styles.catWrap]}>
         <LottieView
           source={require('@/assets/animations/pookie.json')}
           autoPlay

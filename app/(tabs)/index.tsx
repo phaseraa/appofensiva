@@ -11,6 +11,7 @@ import { HabitPath, buildPathEntries } from '@/components/HabitPath';
 import { CatMascot, type CatMood } from '@/components/CatMascot';
 import { ConfirmCompleteModal } from '@/components/ConfirmCompleteModal';
 import { CelebrationModal } from '@/components/CelebrationModal';
+import { DailyRewardModal } from '@/components/DailyRewardModal';
 import { OnboardingModal } from '@/components/OnboardingModal';
 import { XP_PER_TASK, XP_DAY_BONUS } from '@/lib/types';
 import { darkColors } from '@/lib/theme';
@@ -20,6 +21,7 @@ export default function HojeScreen() {
   const {
     data,
     loading,
+    today,
     theme,
     streak,
     streakGuaranteed,
@@ -31,10 +33,12 @@ export default function HojeScreen() {
     isChestOpen,
     openChest,
     completeHabit,
+    claimDailyReward,
   } = useHabitData();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pendingHabit, setPendingHabit] = useState<Habit | null>(null);
   const [celebrate, setCelebrate] = useState(false);
+  const [rewardOpen, setRewardOpen] = useState(false);
 
   // Quando o dia fecha (última tarefa confirmada), dispara a comemoração.
   // Apenas transições durante a sessão comemoram: reabrir o app com o dia
@@ -53,6 +57,18 @@ export default function HojeScreen() {
       justCompletedRef.current = false;
     }
   }, [loading, dayComplete]);
+
+  // Recompensa diária: aparece na primeira abertura da tela Hoje a cada dia,
+  // depois que o carregamento termina e o onboarding já foi concluído.
+  const rewardCheckedRef = useRef(false);
+  useEffect(() => {
+    if (loading || rewardCheckedRef.current) return;
+    rewardCheckedRef.current = true;
+    if (!data.onboarded) return;
+    if (data.lastRewardDate === today) return;
+    setRewardOpen(true);
+    claimDailyReward();
+  }, [loading, data.onboarded, data.lastRewardDate, today, claimDailyReward]);
 
   const entries = useMemo(
     () =>
@@ -122,7 +138,7 @@ export default function HojeScreen() {
                 tint={isDark ? 'dark' : 'light'}
                 style={StyleSheet.absoluteFill}
               />
-              <CatMascot mood={catMood} theme={theme} />
+              <CatMascot mood={catMood} theme={theme} completedCount={completedCount} />
             </View>
           </View>
         </View>
@@ -149,6 +165,13 @@ export default function HojeScreen() {
         streak={streak}
         xpGained={activeHabits.length * XP_PER_TASK + XP_DAY_BONUS}
         taskCount={activeHabits.length}
+      />
+
+      <DailyRewardModal
+        visible={rewardOpen}
+        onClose={() => setRewardOpen(false)}
+        theme={theme}
+        streak={streak}
       />
 
       <OnboardingModal />

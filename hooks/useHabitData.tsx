@@ -11,7 +11,7 @@ import {
 import { AppState, StatusBar } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AppData, DayRecord, Habit, ThemeMode } from '@/lib/types';
-import { XP_DAY_BONUS, XP_PER_TASK } from '@/lib/types';
+import { XP_DAILY_REWARD, XP_DAY_BONUS, XP_PER_TASK } from '@/lib/types';
 import { addDays, dayDiff, todayKey } from '@/lib/date';
 import { darkColors, lightColors, type ThemeColors } from '@/lib/theme';
 
@@ -27,6 +27,7 @@ const EMPTY_DATA: AppData = {
   profile: { name: 'Aventureiro', avatar: '🐱', username: 'aventureiro', photoUri: null },
   theme: 'light',
   lastActiveDate: null,
+  lastRewardDate: null,
   onboarded: false,
 };
 
@@ -51,6 +52,7 @@ function normalize(raw: unknown): AppData {
         : EMPTY_DATA.profile,
     theme: d.theme === 'dark' ? 'dark' : 'light',
     lastActiveDate: typeof d.lastActiveDate === 'string' ? d.lastActiveDate : null,
+    lastRewardDate: typeof d.lastRewardDate === 'string' ? d.lastRewardDate : null,
     // Quem já usava o app (tem dados salvos) não precisa rever o onboarding.
     onboarded:
       typeof d.onboarded === 'boolean'
@@ -116,6 +118,7 @@ interface HabitContextValue {
   setProfile: (name: string, username: string) => void;
   setProfilePhoto: (photoUri: string | null) => void;
   setTheme: (theme: ThemeMode) => void;
+  claimDailyReward: () => void;
   isChestOpen: (key: string) => boolean;
   openChest: (key: string) => void;
 }
@@ -336,6 +339,14 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     [commit]
   );
 
+  // Recompensa diária: resgatável uma única vez por dia (data do aparelho).
+  const claimDailyReward = useCallback(() => {
+    commit((prev) => {
+      if (prev.lastRewardDate === today) return prev;
+      return { ...prev, lastRewardDate: today, xp: prev.xp + XP_DAILY_REWARD };
+    });
+  }, [commit, today]);
+
   const isChestOpen = useCallback(
     (key: string) => data.openedChests.includes(key),
     [data.openedChests]
@@ -379,6 +390,7 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     setProfile,
     setProfilePhoto,
     setTheme,
+    claimDailyReward,
     isChestOpen,
     openChest,
   };
