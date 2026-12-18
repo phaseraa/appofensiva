@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { memo, useEffect, useMemo } from 'react';
 import Animated, { useSharedValue, withRepeat, withSpring } from 'react-native-reanimated';
 import { View, Text, StyleSheet } from 'react-native';
 import LottieView from 'lottie-react-native';
@@ -17,7 +17,7 @@ interface CatMascotProps {
   theme: ThemeColors;
 }
 
-export function CatMascot({ mood, theme }: CatMascotProps) {
+export const CatMascot = memo(function CatMascot({ mood, theme }: CatMascotProps) {
   const breathe = useSharedValue(1);
 
   useEffect(() => {
@@ -52,13 +52,14 @@ export function CatMascot({ mood, theme }: CatMascotProps) {
         <LottieView
           source={require('@/assets/animations/pookie.json')}
           autoPlay
+          renderMode="HARDWARE"
           loop
           style={styles.catLottie}
         />
       </Animated.View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   wrap: {

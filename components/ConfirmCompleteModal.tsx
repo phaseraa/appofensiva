@@ -47,6 +47,7 @@ export function ConfirmCompleteModal({
           <LottieView
             source={require('@/assets/animations/gatopensando.json')}
             autoPlay
+            renderMode="HARDWARE"
             loop
             style={styles.cat}
           />

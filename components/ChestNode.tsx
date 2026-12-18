@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { memo, useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import LottieView from 'lottie-react-native';
 import Animated, {
@@ -23,7 +23,7 @@ interface ChestNodeProps {
   onOpen: () => void;
 }
 
-export function ChestNode({ sway, opened, canOpen, theme, onOpen }: ChestNodeProps) {
+export const ChestNode = memo(function ChestNode({ sway, opened, canOpen, theme, onOpen }: ChestNodeProps) {
   const scale = useSharedValue(1);
   const press = useSharedValue(0);
 
@@ -94,6 +94,7 @@ export function ChestNode({ sway, opened, canOpen, theme, onOpen }: ChestNodePro
               <LottieView
                 source={require('@/assets/animations/gift.json')}
                 autoPlay
+                renderMode="HARDWARE"
                 loop
                 style={styles.lottie}
               />
@@ -127,7 +128,7 @@ export function ChestNode({ sway, opened, canOpen, theme, onOpen }: ChestNodePro
       </Pressable>
     </View>
   );
-}
+});
 
 const NODE = 84;
 

@@ -31,6 +31,7 @@ export function CelebrationModal({
           <LottieView
             source={require('@/assets/animations/Confetti.json')}
             autoPlay
+            renderMode="HARDWARE"
             loop={false}
             style={styles.confettiAnim}
           />
@@ -52,6 +53,7 @@ export function CelebrationModal({
           <LottieView
             source={require('@/assets/animations/gatoatemais.json')}
             autoPlay
+            renderMode="HARDWARE"
             loop
             style={styles.catWave}
           />

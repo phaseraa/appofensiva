@@ -22,12 +22,6 @@ import {
   PlayfairDisplay_900Black,
 } from '@expo-google-fonts/playfair-display';
 import {
-  BitcountGridDouble_400Regular,
-  BitcountGridDouble_600SemiBold,
-  BitcountGridDouble_700Bold,
-  BitcountGridDouble_800ExtraBold,
-} from '@expo-google-fonts/bitcount-grid-double';
-import {
   RobotoCondensed_400Regular,
   RobotoCondensed_600SemiBold,
   RobotoCondensed_700Bold,
@@ -46,7 +40,6 @@ const FONT_STORAGE_KEY = '@app_font_family';
 export const FONT_OPTIONS = [
   { id: 'Nunito', label: 'Nunito', previewFamily: 'Nunito_700Bold' },
   { id: 'PlayfairDisplay', label: 'Playfair Display', previewFamily: 'PlayfairDisplay_700Bold' },
-  { id: 'BitcountGridDouble', label: 'Bitcount Grid Double', previewFamily: 'BitcountGridDouble_700Bold' },
   { id: 'RobotoCondensed', label: 'Roboto Condensed', previewFamily: 'RobotoCondensed_700Bold' },
   { id: 'ArchivoBlack', label: 'Archivo Black', previewFamily: 'ArchivoBlack_400Regular' },
   { id: 'Poppins', label: 'Poppins', previewFamily: 'Poppins_700Bold' },
@@ -76,12 +69,6 @@ const ALIAS_SOURCES: Record<FontOptionId, Record<keyof FontWeights, number | obj
     semiBold: PlayfairDisplay_600SemiBold,
     bold: PlayfairDisplay_700Bold,
     extraBold: PlayfairDisplay_900Black,
-  },
-  BitcountGridDouble: {
-    regular: BitcountGridDouble_400Regular,
-    semiBold: BitcountGridDouble_600SemiBold,
-    bold: BitcountGridDouble_700Bold,
-    extraBold: BitcountGridDouble_800ExtraBold,
   },
   RobotoCondensed: {
     regular: RobotoCondensed_400Regular,
