@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -30,6 +31,8 @@ interface WallpaperContextValue {
   wallpaper: Wallpaper;
   setWallpaper: (id: WallpaperId | 'padrao') => void;
   setGalleryWallpaper: (uri: string) => void;
+  scrimIntensity: number;
+  setScrimIntensity: (value: number) => void;
 }
 
 const WallpaperContext = createContext<WallpaperContextValue | null>(null);
@@ -43,18 +46,29 @@ export function useWallpaper(): WallpaperContextValue {
 export function WallpaperProvider({ children }: { children: ReactNode }) {
   const [galleryUri, setGalleryUri] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<WallpaperId | 'padrao' | 'galeria'>('padrao');
+  const [scrimIntensity, setScrimIntensityState] = useState(0.45);
+  const selectedIdRef = useRef<WallpaperId | 'padrao' | 'galeria'>('padrao');
+  const galleryUriRef = useRef<string | null>(null);
+  const scrimIntensityRef = useRef(0.45);
 
   useEffect(() => {
     (async () => {
       try {
         const raw = await AsyncStorage.getItem(WALLPAPER_STORAGE_KEY);
         if (!raw) return;
-        const parsed = JSON.parse(raw) as { id?: unknown; uri?: unknown };
+        const parsed = JSON.parse(raw) as { id?: unknown; uri?: unknown; scrim?: unknown };
         if (parsed.id === 'galeria' && typeof parsed.uri === 'string') {
           setGalleryUri(parsed.uri);
+          galleryUriRef.current = parsed.uri;
           setSelectedId('galeria');
+          selectedIdRef.current = 'galeria';
         } else if (WALLPAPER_OPTIONS.some((o) => o.id === parsed.id)) {
           setSelectedId(parsed.id as WallpaperId);
+          selectedIdRef.current = parsed.id as WallpaperId;
+        }
+        if (typeof parsed.scrim === 'number' && parsed.scrim >= 0 && parsed.scrim <= 1) {
+          setScrimIntensityState(parsed.scrim);
+          scrimIntensityRef.current = parsed.scrim;
         }
       } catch {
         // fallback silencioso: sem wallpaper
@@ -62,20 +76,29 @@ export function WallpaperProvider({ children }: { children: ReactNode }) {
     })();
   }, []);
 
-  const persist = (id: WallpaperId | 'padrao', uri?: string) => {
-    AsyncStorage.setItem(WALLPAPER_STORAGE_KEY, JSON.stringify({ id, uri })).catch(() => {});
+  const persist = (id: WallpaperId | 'padrao' | 'galeria', uri?: string | null, scrim?: number) => {
+    AsyncStorage.setItem(
+      WALLPAPER_STORAGE_KEY,
+      JSON.stringify({ id, uri, ...(scrim !== undefined ? { scrim } : {}) })
+    ).catch(() => {});
   };
 
   const setWallpaper = useCallback((id: WallpaperId | 'padrao') => {
     setSelectedId(id);
-    if (id === 'padrao') setGalleryUri(null);
-    persist(id);
+    selectedIdRef.current = id;
+    if (id === 'padrao') {
+      setGalleryUri(null);
+      galleryUriRef.current = null;
+    }
+    persist(id, galleryUriRef.current, scrimIntensityRef.current);
   }, []);
 
   const setGalleryWallpaper = useCallback((uri: string) => {
     setGalleryUri(uri);
+    galleryUriRef.current = uri;
     setSelectedId('galeria');
-    persist('galeria' as WallpaperId | 'padrao', uri);
+    selectedIdRef.current = 'galeria';
+    persist('galeria', uri, scrimIntensityRef.current);
   }, []);
 
   const wallpaper = useMemo<Wallpaper>(() => {
@@ -88,9 +111,16 @@ export function WallpaperProvider({ children }: { children: ReactNode }) {
     return option ? { id: option.id, source: option.source } : { id: 'padrao', source: null };
   }, [selectedId, galleryUri]);
 
+  const setScrimIntensity = useCallback((value: number) => {
+    const clamped = Math.min(1, Math.max(0, value));
+    setScrimIntensityState(clamped);
+    scrimIntensityRef.current = clamped;
+    persist(selectedIdRef.current, galleryUriRef.current, clamped);
+  }, []);
+
   const value = useMemo(
-    () => ({ wallpaper, setWallpaper, setGalleryWallpaper }),
-    [wallpaper, setWallpaper, setGalleryWallpaper]
+    () => ({ wallpaper, setWallpaper, setGalleryWallpaper, scrimIntensity, setScrimIntensity }),
+    [wallpaper, setWallpaper, setGalleryWallpaper, scrimIntensity, setScrimIntensity]
   );
 
   return <WallpaperContext.Provider value={value}>{children}</WallpaperContext.Provider>;

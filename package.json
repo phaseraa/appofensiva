@@ -11,7 +11,6 @@
   },
   "dependencies": {
     "@expo-google-fonts/archivo-black": "^0.4.1",
-    "@expo-google-fonts/bitcount-grid-double": "^0.4.1",
     "@expo-google-fonts/great-vibes": "^0.4.1",
     "@expo-google-fonts/inter": "^0.4.3",
     "@expo-google-fonts/nunito": "^0.4.2",
@@ -23,6 +22,7 @@
     "@lottiefiles/dotlottie-react": "^0.13.5",
     "@lucide/lab": "^0.1.2",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-community/slider": "^5.2.2",
     "@react-navigation/bottom-tabs": "^7.2.0",
     "@react-navigation/native": "^7.0.14",
     "@supabase/supabase-js": "^2.58.0",

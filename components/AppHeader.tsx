@@ -15,7 +15,7 @@ const FIRE_LIT = '#FF4B4B';
 const FIRE_OUT = '#9CA3AF';
 
 export function AppHeader({ onOpenSettings }: { onOpenSettings: () => void }) {
-  const { data, streak, dayComplete, theme } = useHabitData();
+  const { data, streak, dayComplete, theme, isDark } = useHabitData();
   const level = levelFromXp(data.xp);
   const xpInLevel = levelProgressFromXp(data.xp);
   const lit = dayComplete;
@@ -39,7 +39,19 @@ export function AppHeader({ onOpenSettings }: { onOpenSettings: () => void }) {
   }));
 
   return (
-    <View style={[styles.header, { backgroundColor: theme.primary }]}>
+    <View
+      style={[
+        styles.header,
+        { backgroundColor: theme.primary },
+        {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: isDark ? 0.35 : 0.08,
+          shadowRadius: 8,
+          elevation: 6,
+        },
+      ]}
+    >
       <View style={styles.statsRow}>
         <View style={styles.statBox}>
           <Animated.View style={lit && fireStyle}>
@@ -88,6 +100,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 52,
     paddingBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(0,0,0,0.12)',
+    zIndex: 10,
   },
   statsRow: {
     flexDirection: 'row',

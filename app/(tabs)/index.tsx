@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ImageBackground, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, ImageBackground, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import LottieView from 'lottie-react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { Plus, Snowflake } from 'lucide-react-native';
@@ -30,11 +31,13 @@ export default function HojeScreen() {
     isChestOpen,
     openChest,
     completeHabit,
+    isDark,
   } = useHabitData();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pendingHabit, setPendingHabit] = useState<Habit | null>(null);
   const [celebrate, setCelebrate] = useState(false);
-  const { wallpaper } = useWallpaper();
+  const { wallpaper, scrimIntensity } = useWallpaper();
+  const themeBackground = isDark ? '#131F24' : '#FFFFFF';
 
   // Quando o dia fecha (última tarefa confirmada), dispara a comemoração.
   // Apenas transições durante a sessão comemoram: reabrir o app com o dia
@@ -78,7 +81,27 @@ export default function HojeScreen() {
         imageStyle={{ resizeMode: 'cover' }}
         blurRadius={Platform.OS === 'web' ? 0 : 2}
       >
-        <View style={[styles.wallpaperScrim, { backgroundColor: theme.overlay }]} />
+        <View style={[styles.wallpaperScrim, { backgroundColor: theme.overlay, opacity: scrimIntensity }]} />
+        <LinearGradient
+          pointerEvents="none"
+          style={StyleSheet.absoluteFill}
+          colors={[`${themeBackground}F2`, `${themeBackground}00`, `${themeBackground}00`, `${themeBackground}F2`]}
+          locations={[0, 0.28, 0.72, 1]}
+        />
+        <LinearGradient
+          pointerEvents="none"
+          style={StyleSheet.absoluteFill}
+          colors={['rgba(0,0,0,0.12)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.12)']}
+          locations={[0, 0.18, 0.82, 1]}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+        />
+        <LinearGradient
+          pointerEvents="none"
+          style={StyleSheet.absoluteFill}
+          colors={['rgba(0,0,0,0.12)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.12)']}
+          locations={[0, 0.18, 0.82, 1]}
+        />
       </ImageBackground>
     </View>
   ) : (

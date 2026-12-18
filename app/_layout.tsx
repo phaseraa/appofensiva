@@ -21,12 +21,6 @@ import {
   PlayfairDisplay_900Black,
 } from '@expo-google-fonts/playfair-display';
 import {
-  BitcountGridDouble_400Regular,
-  BitcountGridDouble_600SemiBold,
-  BitcountGridDouble_700Bold,
-  BitcountGridDouble_800ExtraBold,
-} from '@expo-google-fonts/bitcount-grid-double';
-import {
   RobotoCondensed_400Regular,
   RobotoCondensed_600SemiBold,
   RobotoCondensed_700Bold,
@@ -63,10 +57,6 @@ export default function RootLayout() {
     'PlayfairDisplay_600SemiBold': PlayfairDisplay_600SemiBold,
     'PlayfairDisplay_700Bold': PlayfairDisplay_700Bold,
     'PlayfairDisplay_900Black': PlayfairDisplay_900Black,
-    'BitcountGridDouble_400Regular': BitcountGridDouble_400Regular,
-    'BitcountGridDouble_600SemiBold': BitcountGridDouble_600SemiBold,
-    'BitcountGridDouble_700Bold': BitcountGridDouble_700Bold,
-    'BitcountGridDouble_800ExtraBold': BitcountGridDouble_800ExtraBold,
     'RobotoCondensed_400Regular': RobotoCondensed_400Regular,
     'RobotoCondensed_600SemiBold': RobotoCondensed_600SemiBold,
     'RobotoCondensed_700Bold': RobotoCondensed_700Bold,

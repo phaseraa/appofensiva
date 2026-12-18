@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Camera, ChevronDown, Pencil, Plus, Snowflake, Trash2 } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
+import Slider from '@react-native-community/slider';
 import { useHabitData } from '@/hooks/useHabitData';
 import { useFontPreference, FONT_OPTIONS } from '@/hooks/useFontPreference';
 import { useWallpaper, WALLPAPER_OPTIONS } from '@/hooks/useWallpaperPreference';
@@ -247,7 +248,7 @@ function PerfilTab() {
 function AparenciaTab() {
   const { setTheme, theme, isDark } = useHabitData();
   const { fontFamily, setFontFamily } = useFontPreference();
-  const { wallpaper, setWallpaper, setGalleryWallpaper } = useWallpaper();
+  const { wallpaper, setWallpaper, setGalleryWallpaper, scrimIntensity, setScrimIntensity } = useWallpaper();
 
   const pickWallpaper = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -308,6 +309,18 @@ function AparenciaTab() {
           <Text style={[styles.wallpaperPadraoText, { color: theme.textMuted }]}>Galeria</Text>
         </Pressable>
       </ScrollView>
+
+      <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Escurecer o plano de fundo</Text>
+      <Slider
+        minimumValue={0}
+        maximumValue={1}
+        step={0.05}
+        value={scrimIntensity}
+        onValueChange={setScrimIntensity}
+        minimumTrackTintColor={theme.primary}
+        maximumTrackTintColor={theme.border}
+        style={styles.scrimSlider}
+      />
 
       <Text style={[styles.section, { color: theme.textMuted }]}>Tema</Text>
       <View style={styles.themeRow}>
@@ -692,6 +705,10 @@ const styles = StyleSheet.create({
   wallpaperSelected: {
     fontFamily: 'Inter-Bold',
     fontSize: 10,
+  },
+  scrimSlider: {
+    width: '100%',
+    height: 36,
   },
   fontCard: {
     width: 170,
