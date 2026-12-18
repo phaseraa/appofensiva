@@ -1,14 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import type { ViewStyle } from 'react-native';
 import LottieView from 'lottie-react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
-import { Flame, Zap } from 'lucide-react-native';
+import { Sparkles, Zap } from 'lucide-react-native';
 import type { ThemeColors } from '@/lib/theme';
 import { XP_DAY_BONUS, XP_PER_TASK } from '@/lib/types';
 
@@ -29,43 +22,29 @@ export function CelebrationModal({
   xpGained,
   taskCount,
 }: CelebrationModalProps) {
-  const pulse = useSharedValue(1);
-  const glow = useSharedValue(0.7);
-
-  useEffect(() => {
-    if (visible) {
-      pulse.value = withRepeat(withSpring(1.18, { damping: 8, stiffness: 90 }), -1, true);
-      glow.value = withRepeat(withTiming(1, { duration: 700 }), -1, true);
-    }
-  }, [visible, pulse, glow]);
-
-  const fireStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: pulse.value }],
-  }));
-  const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
-
   if (!visible) return null;
 
   return (
     <Modal visible transparent statusBarTranslucent>
       <View style={[styles.backdrop, { backgroundColor: theme.overlay }]}>
-        <Animated.View
-          style={[
-            styles.glowWrap,
-            glowStyle,
-          ]}
-        >
-          <Animated.View style={[styles.fire, fireStyle]}>
-            <Flame size={96} color={theme.orange} fill={theme.orange} />
-          </Animated.View>
-        </Animated.View>
+        <LottieView
+          source={require('@/assets/animations/Confetti.json')}
+          autoPlay
+          loop={false}
+          style={confettiStyle}
+        />
 
-        <Animated.View
-          style={[styles.card, { backgroundColor: theme.card }]}
-        >
-          <Text style={[styles.title, { color: theme.primary }]}>PARABÉNS!</Text>
+        <View style={[styles.card, { backgroundColor: theme.card }]}>
+          <View style={[styles.banner, { backgroundColor: theme.yellow, borderColor: '#E5A400' }]}>
+            <View style={[styles.bannerEdge, { backgroundColor: '#E5A400' }]} />
+            <View style={[styles.bannerEdgeRight, { backgroundColor: '#E5A400' }]} />
+            <Sparkles size={16} color="#FFFFFF" fill="#FFFFFF" style={styles.bannerStarLeft} />
+            <Text style={styles.bannerText}>Parabéns</Text>
+            <Sparkles size={16} color="#FFFFFF" fill="#FFFFFF" style={styles.bannerStarRight} />
+          </View>
+
           <Text style={[styles.subtitle, { color: theme.text }]}>
-            TAREFAS CONCLUÍDAS COM SUCESSO!
+            Tarefas concluídas com sucesso!
           </Text>
 
           <LottieView
@@ -77,7 +56,7 @@ export function CelebrationModal({
 
           <View style={styles.statsRow}>
             <View style={[styles.statCard, { backgroundColor: theme.orangeSoft }]}>
-              <Flame size={22} color={theme.orange} />
+              <Zap size={22} color={theme.orange} fill={theme.orange} />
               <Text style={[styles.statValue, { color: theme.text }]}>Ofensiva</Text>
               <Text style={[styles.statNumber, { color: theme.orange }]}>{streak} dia(s)</Text>
             </View>
@@ -101,11 +80,21 @@ export function CelebrationModal({
           >
             <Text style={[styles.buttonText, { color: theme.onPrimary }]}>CONTINUAR!</Text>
           </Pressable>
-        </Animated.View>
+        </View>
       </View>
     </Modal>
   );
 }
+
+const confettiStyle: ViewStyle = {
+  position: 'absolute',
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+  zIndex: 5,
+  elevation: 5,
+};
 
 const styles = StyleSheet.create({
   backdrop: {
@@ -114,13 +103,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 24,
   },
-  glowWrap: {
-    marginBottom: -20,
-  },
-  fire: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   card: {
     width: '100%',
     borderRadius: 28,
@@ -128,20 +110,60 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
   },
-  catWave: {
-    width: 140,
-    height: 140,
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 26,
+    borderWidth: 2,
+    paddingHorizontal: 28,
+    paddingVertical: 8,
+    marginBottom: -28,
+    transform: [{ rotate: '-3deg' }],
+    shadowColor: '#E5A400',
+    shadowOpacity: 0.45,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 5,
   },
-  title: {
-    fontFamily: 'Inter-ExtraBold',
-    fontSize: 34,
-    letterSpacing: 1,
+  bannerEdge: {
+    position: 'absolute',
+    left: -14,
+    top: 10,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+  },
+  bannerEdgeRight: {
+    position: 'absolute',
+    right: -14,
+    top: 10,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+  },
+  bannerStarLeft: {
+    marginLeft: -6,
+  },
+  bannerStarRight: {
+    marginRight: -6,
+  },
+  bannerText: {
+    fontFamily: 'GreatVibes_400Regular',
+    fontSize: 46,
+    lineHeight: 56,
+    color: '#FFFFFF',
   },
   subtitle: {
     fontFamily: 'Inter-ExtraBold',
     fontSize: 17,
     textAlign: 'center',
     lineHeight: 24,
+    marginTop: 14,
+  },
+  catWave: {
+    width: 140,
+    height: 140,
   },
   statsRow: {
     flexDirection: 'row',

@@ -39,6 +39,7 @@ import {
   Poppins_800ExtraBold,
 } from '@expo-google-fonts/poppins';
 import { Sevillana_400Regular } from '@expo-google-fonts/sevillana';
+import { GreatVibes_400Regular } from '@expo-google-fonts/great-vibes';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import { HabitDataProvider } from '@/hooks/useHabitData';
 import { FontPreferenceProvider } from '@/hooks/useFontPreference';
@@ -74,6 +75,7 @@ export default function RootLayout() {
     'Poppins_700Bold': Poppins_700Bold,
     'Poppins_800ExtraBold': Poppins_800ExtraBold,
     'Sevillana_400Regular': Sevillana_400Regular,
+    'GreatVibes_400Regular': GreatVibes_400Regular,
   });
 
   useEffect(() => {
