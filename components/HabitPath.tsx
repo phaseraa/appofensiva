@@ -1,13 +1,25 @@
-import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  Pressable,
+  ScrollView,
+  ScrollViewInstance,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import Animated, {
+  FadeInDown,
+  FadeOutDown,
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
+  withRepeat,
   withSequence,
+  withSpring,
   withDelay,
 } from 'react-native-reanimated';
-import { Check } from 'lucide-react-native';
+import { Check, ChevronDown } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import type { ThemeColors } from '@/lib/theme';
 import { ChestNode } from './ChestNode';
@@ -57,6 +69,13 @@ export function buildPathEntries(
   return entries;
 }
 
+// Curva sinuosa: desloca alternando esquerda/direita descendo a trilha.
+const swayFor = (index: number) => (index % 2 === 0 ? -46 : 46);
+
+// Largura total da faixa da trilha: nó (170) + deslocamento máximo dos dois lados.
+const TRAIL_WIDTH = 170 + 46 * 2;
+const CONNECTOR_HEIGHT = 44;
+
 export function HabitPath({
   entries,
   theme,
@@ -64,46 +83,162 @@ export function HabitPath({
   openChest,
   requestComplete,
 }: HabitPathProps) {
+  const listRef = useRef<ScrollViewInstance | null>(null);
+  const [showDownHint, setShowDownHint] = useState(false);
+
+  const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentSize, contentOffset, layoutMeasurement } = e.nativeEvent;
+    const maxOffset = contentSize.height - layoutMeasurement.height;
+    setShowDownHint(maxOffset > 8 && contentOffset.y < maxOffset - 8);
+  };
+
   return (
     <View style={styles.wrap}>
-      {entries.map((entry, index) => {
-        // Curva sinuosa: desloca alternando esquerda/direita descendo a trilha.
-        const sway = index % 2 === 0 ? -46 : 46;
-
-        if (entry.type === 'chest') {
-          const opened = isChestOpen(entry.chestKey);
-          // Baú só pode ser aberto quando o bloco anterior ao dele está completo.
-          const habitsBefore = entries
-            .slice(0, index)
-            .filter((e): e is PathItem => e.type === 'habit');
-          const blockDone = habitsBefore.every((h) => h.done);
-          return (
-            <View key={`chest-${entry.chestKey}`} style={styles.row}>
-              <ChestNode
-                sway={sway}
-                opened={opened}
-                canOpen={blockDone && !opened}
+      <ScrollView
+        ref={listRef}
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={handleScroll}
+      >
+        {entries.map((entry, index) => {
+          const sway = swayFor(index);
+          const connector =
+            index > 0 ? (
+              <PathConnector
+                prevSway={swayFor(index - 1)}
+                nextSway={sway}
                 theme={theme}
-                onOpen={() => openChest(entry.chestKey)}
               />
+            ) : null;
+
+          if (entry.type === 'chest') {
+            const opened = isChestOpen(entry.chestKey);
+            // Baú só pode ser aberto quando o bloco anterior ao dele está completo.
+            const habitsBefore = entries
+              .slice(0, index)
+              .filter((e): e is PathItem => e.type === 'habit');
+            const blockDone = habitsBefore.every((h) => h.done);
+            return (
+              <View key={`chest-${entry.chestKey}`}>
+                {connector}
+                <View style={styles.row}>
+                  <ChestNode
+                    sway={sway}
+                    opened={opened}
+                    canOpen={blockDone && !opened}
+                    theme={theme}
+                    onOpen={() => openChest(entry.chestKey)}
+                  />
+                </View>
+              </View>
+            );
+          }
+
+          return (
+            <View key={entry.habit.id}>
+              {connector}
+              <View style={styles.row}>
+                <PathNode
+                  name={entry.habit.name}
+                  icon={entry.habit.icon}
+                  done={entry.done}
+                  sway={sway}
+                  theme={theme}
+                  onPress={() => !entry.done && requestComplete(entry.habit.id)}
+                />
+              </View>
             </View>
           );
-        }
+        })}
+      </ScrollView>
 
-        return (
-          <View key={entry.habit.id} style={styles.row}>
-            <PathNode
-              name={entry.habit.name}
-              icon={entry.habit.icon}
-              done={entry.done}
-              sway={sway}
-              theme={theme}
-              onPress={() => !entry.done && requestComplete(entry.habit.id)}
-            />
-          </View>
-        );
-      })}
+      {showDownHint && (
+        <ScrollHint theme={theme} onPress={() => listRef.current?.scrollToEnd({ animated: true })} />
+      )}
     </View>
+  );
+}
+
+// Conector pontilhado em zigue-zague ligando o nó anterior ao próximo.
+function PathConnector({
+  prevSway,
+  nextSway,
+  theme,
+}: {
+  prevSway: number;
+  nextSway: number;
+  theme: ThemeColors;
+}) {
+  const center = TRAIL_WIDTH / 2;
+  const prevX = center + prevSway;
+  const nextX = center + nextSway;
+  const lineColor = theme.border;
+  const midY = CONNECTOR_HEIGHT / 2;
+
+  return (
+    <View style={[styles.connector, { width: TRAIL_WIDTH, height: CONNECTOR_HEIGHT }]}>
+      <View
+        style={[
+          styles.vLine,
+          { left: prevX - 1.5, top: 0, height: midY, borderLeftColor: lineColor },
+        ]}
+      />
+      <View
+        style={[
+          styles.hLine,
+          {
+            top: midY - 1.5,
+            left: Math.min(prevX, nextX) - 1.5,
+            width: Math.abs(nextX - prevX) + 3,
+            borderTopColor: lineColor,
+          },
+        ]}
+      />
+      <View
+        style={[
+          styles.vLine,
+          {
+            left: nextX - 1.5,
+            top: midY,
+            height: CONNECTOR_HEIGHT - midY,
+            borderLeftColor: lineColor,
+          },
+        ]}
+      />
+    </View>
+  );
+}
+
+function ScrollHint({ theme, onPress }: { theme: ThemeColors; onPress: () => void }) {
+  const offset = useSharedValue(0);
+
+  useEffect(() => {
+    offset.value = withRepeat(
+      withSequence(withSpring(-6, { damping: 12 }), withSpring(0, { damping: 12 })),
+      -1,
+      false
+    );
+  }, [offset]);
+
+  const hintStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: offset.value }],
+  }));
+
+  return (
+    <Animated.View
+      entering={FadeInDown}
+      exiting={FadeOutDown}
+      style={[styles.scrollHint, hintStyle]}
+    >
+      <Pressable
+        onPress={onPress}
+        style={[styles.scrollHintButton, { backgroundColor: theme.primary }]}
+      >
+        <ChevronDown size={22} color={theme.onPrimary} strokeWidth={3} />
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -195,12 +330,52 @@ const NODE = 84;
 
 const styles = StyleSheet.create({
   wrap: {
+    flex: 1,
+  },
+  scroll: {
+    flex: 1,
+  },
+  content: {
     alignItems: 'center',
-    gap: 20,
     paddingBottom: 32,
+    paddingTop: 4,
+  },
+  connector: {
+    alignSelf: 'center',
+  },
+  vLine: {
+    position: 'absolute',
+    width: 3,
+    borderLeftWidth: 3,
+    borderStyle: 'dashed',
+  },
+  hLine: {
+    position: 'absolute',
+    height: 3,
+    borderTopWidth: 3,
+    borderStyle: 'dashed',
   },
   row: {
     alignItems: 'center',
+  },
+  scrollHint: {
+    position: 'absolute',
+    right: 12,
+    bottom: 16,
+    zIndex: 10,
+    elevation: 10,
+  },
+  scrollHintButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 5,
   },
   nodeColumn: {
     alignItems: 'center',

@@ -14,6 +14,8 @@ export interface DayRecord {
 export interface Profile {
   name: string;
   avatar: string;
+  username: string;
+  photoUri: string | null;
 }
 
 export type ThemeMode = 'light' | 'dark';
@@ -57,21 +59,6 @@ export const HABIT_COLORS = [
   '#CE82FF',
   '#FF4B4B',
   '#00CD9C',
-] as const;
-
-export const AVATAR_OPTIONS = [
-  '🐱',
-  '🐶',
-  '🦊',
-  '🐼',
-  '🐸',
-  '🦉',
-  '🐙',
-  '🦄',
-  '🐣',
-  '🐢',
-  '🦋',
-  '🐝',
 ] as const;
 
 export const XP_PER_TASK = 10;

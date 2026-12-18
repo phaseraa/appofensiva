@@ -24,7 +24,7 @@ const EMPTY_DATA: AppData = {
   xp: 0,
   freezes: 0,
   openedChests: [],
-  profile: { name: 'Aventureiro', avatar: '🐱' },
+  profile: { name: 'Aventureiro', avatar: '🐱', username: 'aventureiro', photoUri: null },
   theme: 'light',
   lastActiveDate: null,
   onboarded: false,
@@ -42,7 +42,12 @@ function normalize(raw: unknown): AppData {
     openedChests: Array.isArray(d.openedChests) ? d.openedChests : [],
     profile:
       d.profile && typeof d.profile === 'object'
-        ? { name: String(d.profile.name ?? 'Aventureiro'), avatar: String(d.profile.avatar ?? '🐱') }
+        ? {
+            name: String(d.profile.name ?? 'Aventureiro'),
+            avatar: String(d.profile.avatar ?? '🐱'),
+            username: String(d.profile.username ?? 'aventureiro'),
+            photoUri: typeof d.profile.photoUri === 'string' ? d.profile.photoUri : null,
+          }
         : EMPTY_DATA.profile,
     theme: d.theme === 'dark' ? 'dark' : 'light',
     lastActiveDate: typeof d.lastActiveDate === 'string' ? d.lastActiveDate : null,
@@ -108,7 +113,8 @@ interface HabitContextValue {
   completeHabit: (id: string) => void;
   setOnboarded: () => void;
   buyFreeze: () => boolean;
-  setProfile: (name: string, avatar: string) => void;
+  setProfile: (name: string, username: string) => void;
+  setProfilePhoto: (photoUri: string | null) => void;
   setTheme: (theme: ThemeMode) => void;
   isChestOpen: (key: string) => boolean;
   openChest: (key: string) => void;
@@ -303,8 +309,22 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
   }, [commit]);
 
   const setProfile = useCallback(
-    (name: string, avatar: string) => {
-      commit((prev) => ({ ...prev, profile: { name: name.trim() || 'Aventureiro', avatar } }));
+    (name: string, username: string) => {
+      commit((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          name: name.trim() || 'Aventureiro',
+          username: username.trim().replace(/^@/, '') || 'aventureiro',
+        },
+      }));
+    },
+    [commit]
+  );
+
+  const setProfilePhoto = useCallback(
+    (photoUri: string | null) => {
+      commit((prev) => ({ ...prev, profile: { ...prev.profile, photoUri } }));
     },
     [commit]
   );
@@ -357,6 +377,7 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     setOnboarded,
     buyFreeze,
     setProfile,
+    setProfilePhoto,
     setTheme,
     isChestOpen,
     openChest,

@@ -27,12 +27,14 @@ export function CelebrationModal({
   return (
     <Modal visible transparent statusBarTranslucent>
       <View style={[styles.backdrop, { backgroundColor: theme.overlay }]}>
-        <LottieView
-          source={require('@/assets/animations/Confetti.json')}
-          autoPlay
-          loop={false}
-          style={confettiStyle}
-        />
+        <View pointerEvents="none" style={confettiStyle}>
+          <LottieView
+            source={require('@/assets/animations/Confetti.json')}
+            autoPlay
+            loop={false}
+            style={styles.confettiAnim}
+          />
+        </View>
 
         <View style={[styles.card, { backgroundColor: theme.card }]}>
           <View style={[styles.banner, { backgroundColor: theme.yellow, borderColor: '#E5A400' }]}>
@@ -92,8 +94,8 @@ const confettiStyle: ViewStyle = {
   left: 0,
   right: 0,
   bottom: 0,
-  zIndex: 5,
-  elevation: 5,
+  zIndex: 1,
+  elevation: 1,
 };
 
 const styles = StyleSheet.create({
@@ -109,6 +111,11 @@ const styles = StyleSheet.create({
     padding: 24,
     alignItems: 'center',
     gap: 14,
+    zIndex: 10,
+  },
+  confettiAnim: {
+    width: '100%',
+    height: '100%',
   },
   banner: {
     flexDirection: 'row',
