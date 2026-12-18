@@ -10,6 +10,21 @@
     "ios": {
       "supportsTablet": true
     },
+    "android": {
+      "package": "com.phaseraa.clovethecat",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/icon.png",
+        "backgroundColor": "#1CB0F6"
+      },
+      "permissions": [
+        "RECEIVE_BOOT_COMPLETED",
+        "SCHEDULE_EXACT_ALARM",
+        "POST_NOTIFICATIONS",
+        "READ_EXTERNAL_STORAGE",
+        "READ_MEDIA_IMAGES",
+        "MODIFY_AUDIO_SETTINGS"
+      ]
+    },
     "web": {
       "bundler": "metro",
       "output": "single",
@@ -21,7 +36,10 @@
       "expo-web-browser",
       "expo-splash-screen",
       "expo-status-bar",
-      "expo-asset"
+      "expo-asset",
+      "expo-notifications",
+      "expo-image-picker",
+      "expo-av"
     ],
     "experiments": {
       "typedRoutes": true
