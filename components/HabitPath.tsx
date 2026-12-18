@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
   content: {
     alignItems: 'center',
     paddingBottom: 32,
-    paddingTop: 4,
+    paddingTop: 190,
   },
   connector: {
     alignSelf: 'center',

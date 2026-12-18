@@ -82,37 +82,27 @@ export default function HojeScreen() {
       <View style={styles.contentLayer}>
         <AppHeader onOpenSettings={() => setSettingsOpen(true)} />
 
-        <View style={styles.freezeStrip}>
-          <Snowflake size={16} color={data.freezes > 0 ? theme.blue : theme.track} />
-          <Text style={[styles.freezeText, { color: theme.textMuted }]}>
-            {data.freezes > 0
-              ? `${data.freezes} bloqueio(s) de ofensiva ativo(s)`
-              : 'Sem bloqueios de ofensiva'}
-          </Text>
-          <Text style={[styles.freezeXp, { color: theme.textMuted }]}>
-            +{XP_PER_TASK} XP por tarefa · +{XP_DAY_BONUS} XP ao fechar o dia
-          </Text>
-        </View>
-
-      {loading ? null : activeHabits.length === 0 ? (
-        <EmptyState theme={theme} />
-      ) : (
-        <>
-          <CatMascot mood={catMood} theme={theme} />
-          <Animated.View entering={FadeIn.delay(80)} style={styles.pathWrap}>
-            <HabitPath
-              entries={entries}
-              theme={theme}
-              isChestOpen={isChestOpen}
-              openChest={openChest}
-              requestComplete={(id) => {
-                const habit = activeHabits.find((h) => h.id === id);
-                if (habit) setPendingHabit(habit);
-              }}
-            />
-          </Animated.View>
-        </>
-      )}
+        {loading ? null : activeHabits.length === 0 ? (
+          <EmptyState theme={theme} />
+        ) : (
+          <View style={styles.pathWrap}>
+            <Animated.View entering={FadeIn.delay(80)} style={StyleSheet.absoluteFill}>
+              <HabitPath
+                entries={entries}
+                theme={theme}
+                isChestOpen={isChestOpen}
+                openChest={openChest}
+                requestComplete={(id) => {
+                  const habit = activeHabits.find((h) => h.id === id);
+                  if (habit) setPendingHabit(habit);
+                }}
+              />
+            </Animated.View>
+            <View pointerEvents="box-none" style={styles.mascotOverlay}>
+              <CatMascot mood={catMood} theme={theme} />
+            </View>
+          </View>
+        )}
       </View>
 
       <SettingsModal visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
@@ -171,25 +161,15 @@ const styles = StyleSheet.create({
     flex: 1,
     zIndex: 1,
   },
-  freezeStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  freezeText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 12,
-  },
-  freezeXp: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-    marginLeft: 'auto',
-  },
   pathWrap: {
     flex: 1,
-    paddingHorizontal: 16,
+  },
+  mascotOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
   },
   empty: {
     alignItems: 'center',
