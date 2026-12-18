@@ -2,8 +2,10 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ViewStyle } from 'react-native';
 import LottieView from 'lottie-react-native';
 import { Sparkles, Zap } from 'lucide-react-native';
+import { useEffect, useRef } from 'react';
 import type { ThemeColors } from '@/lib/theme';
 import { XP_DAY_BONUS, XP_PER_TASK } from '@/lib/types';
+import { playWinSound, stopWinSound } from '@/utils/playWinSound';
 
 interface CelebrationModalProps {
   visible: boolean;
@@ -22,6 +24,26 @@ export function CelebrationModal({
   xpGained,
   taskCount,
 }: CelebrationModalProps) {
+  const playedRef = useRef(false);
+
+  // Dispara o som uma única vez por abertura do modal.
+  useEffect(() => {
+    if (visible && !playedRef.current) {
+      playedRef.current = true;
+      playWinSound();
+    }
+    if (!visible) {
+      playedRef.current = false;
+      stopWinSound();
+    }
+  }, [visible]);
+
+  useEffect(() => {
+    return () => {
+      void stopWinSound();
+    };
+  }, []); // descarrega ao desmontar
+
   if (!visible) return null;
 
   return (
@@ -78,7 +100,10 @@ export function CelebrationModal({
 
           <Pressable
             style={[styles.button, { backgroundColor: theme.primary }]}
-            onPress={onClose}
+            onPress={() => {
+              stopWinSound();
+              onClose();
+            }}
           >
             <Text style={[styles.buttonText, { color: theme.onPrimary }]}>CONTINUAR!</Text>
           </Pressable>

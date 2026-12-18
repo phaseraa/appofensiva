@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
   },
   bubbleWrap: {
     alignItems: 'center',
-    marginTop: -28,
+    marginTop: -16,
   },
   bubble: {
     borderRadius: 20,

@@ -224,10 +224,12 @@ const styles = StyleSheet.create({
   },
   mascotOverlay: {
     position: 'absolute',
-    top: 0,
+    top: 150,
     left: 0,
     right: 0,
     alignItems: 'center',
+    zIndex: 20,
+    elevation: 8,
   },
   empty: {
     alignItems: 'center',
