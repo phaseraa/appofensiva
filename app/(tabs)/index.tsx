@@ -85,8 +85,15 @@ export default function HojeScreen() {
         <LinearGradient
           pointerEvents="none"
           style={StyleSheet.absoluteFill}
-          colors={[`${themeBackground}F2`, `${themeBackground}00`, `${themeBackground}00`, `${themeBackground}F2`]}
-          locations={[0, 0.28, 0.72, 1]}
+          colors={[
+            'rgba(0, 0, 0, 0.55)',
+            'rgba(0, 0, 0, 0.15)',
+            'transparent',
+            'transparent',
+            'rgba(0, 0, 0, 0.15)',
+            'rgba(0, 0, 0, 0.55)',
+          ]}
+          locations={[0, 0.14, 0.3, 0.7, 0.86, 1]}
         />
         <LinearGradient
           pointerEvents="none"
