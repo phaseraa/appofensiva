@@ -30,7 +30,6 @@ export interface AppData {
   profile: Profile;
   theme: ThemeMode;
   lastActiveDate: string | null;
-  lastRewardDate: string | null;
   onboarded: boolean;
 }
 
@@ -64,7 +63,6 @@ export const HABIT_COLORS = [
 
 export const XP_PER_TASK = 10;
 export const XP_DAY_BONUS = 20;
-export const XP_DAILY_REWARD = 25;
 export const XP_PER_CHEST = 25;
 export const FREEZE_COST = 50;
 export const MAX_FREEZES = 2;
