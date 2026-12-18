@@ -1,14 +1,28 @@
 {
   "expo": {
     "name": "Clove the Cat: Daily Streak",
-    "slug": "bolt-expo-nativewind",
+    "slug": "clove-the-cat-daily",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "myapp",
+    "scheme": "clovethecat",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true
+    },
+    "android": {
+      "package": "com.phaseraa.clovethecat",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/icon.png",
+        "backgroundColor": "#1CB0F6"
+      },
+      "permissions": [
+        "RECEIVE_BOOT_COMPLETED",
+        "SCHEDULE_EXACT_ALARM",
+        "POST_NOTIFICATIONS",
+        "READ_EXTERNAL_STORAGE",
+        "READ_MEDIA_IMAGES"
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -21,7 +35,9 @@
       "expo-web-browser",
       "expo-splash-screen",
       "expo-status-bar",
-      "expo-asset"
+      "expo-asset",
+      "expo-notifications",
+      "expo-image-picker"
     ],
     "experiments": {
       "typedRoutes": true
