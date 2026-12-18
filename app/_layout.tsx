@@ -38,8 +38,11 @@ import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import { HabitDataProvider } from '@/hooks/useHabitData';
 import { FontPreferenceProvider } from '@/hooks/useFontPreference';
 import { WallpaperProvider } from '@/hooks/useWallpaperPreference';
+import { RootErrorBoundary } from '@/components/RootErrorBoundary';
 
-SplashScreen.preventAutoHideAsync();
+SplashScreen.preventAutoHideAsync().catch(() => {
+  // Sem splash gerenciado (ex.: APK sem expo-splash-screen nativo): segue o fluxo.
+});
 
 export default function RootLayout() {
   useFrameworkReady();
@@ -71,7 +74,9 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (fontsLoaded || fontError) {
-      SplashScreen.hideAsync();
+      SplashScreen.hideAsync().catch(() => {
+        // já oculta ou indisponível: não bloqueia a renderização
+      });
     }
   }, [fontsLoaded, fontError]);
 
@@ -80,16 +85,18 @@ export default function RootLayout() {
   }
 
   return (
-    <FontPreferenceProvider>
-      <WallpaperProvider>
-        <HabitDataProvider>
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="+not-found" />
-          </Stack>
-          <StatusBar style="auto" />
-        </HabitDataProvider>
-      </WallpaperProvider>
-    </FontPreferenceProvider>
+    <RootErrorBoundary>
+      <FontPreferenceProvider>
+        <WallpaperProvider>
+          <HabitDataProvider>
+            <Stack screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="+not-found" />
+            </Stack>
+            <StatusBar style="auto" />
+          </HabitDataProvider>
+        </WallpaperProvider>
+      </FontPreferenceProvider>
+    </RootErrorBoundary>
   );
 }
