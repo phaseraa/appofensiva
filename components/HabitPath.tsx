@@ -274,11 +274,11 @@ function PathNode({
   }));
 
   const pressStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: press.value * 5 }],
+    transform: [{ translateX: press.value * -5 }, { translateY: press.value * 6 }],
   }));
 
   const face = done ? theme.yellow : theme.blue;
-  const faceDark = done ? '#E5A400' : theme.primaryDark;
+  const edge = done ? '#C98A00' : '#1277A8';
 
   return (
     <View style={{ transform: [{ translateX: sway }] }}>
@@ -293,13 +293,15 @@ function PathNode({
         }}
       >
         <Animated.View style={[styles.nodeColumn, popStyle]}>
-          <Animated.View style={[styles.capShadow, { backgroundColor: faceDark }, pressStyle]}>
-            <View style={[styles.cap, { backgroundColor: face }]}>
+          <Animated.View style={[styles.capStack, pressStyle]}>
+            <View style={[styles.capBack, { backgroundColor: edge, borderColor: edge }]} />
+            <View style={[styles.cap, { backgroundColor: face, borderColor: edge }]}>
               {done ? (
                 <Check size={38} color="#FFFFFF" strokeWidth={3.5} />
               ) : (
                 <Text style={styles.nodeIcon}>{icon}</Text>
               )}
+              <View pointerEvents="none" style={styles.capSheen} />
             </View>
           </Animated.View>
           <View
@@ -381,18 +383,37 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     width: 170,
   },
-  capShadow: {
-    width: NODE,
+  capStack: {
+    width: NODE + 5,
     height: NODE + 6,
-    borderRadius: NODE / 2 + 2,
-    alignItems: 'center',
+  },
+  capBack: {
+    position: 'absolute',
+    left: 0,
+    top: 6,
+    width: NODE,
+    height: NODE,
+    borderRadius: NODE / 2,
+    borderWidth: 3,
   },
   cap: {
+    position: 'absolute',
+    left: 5,
+    top: 0,
     width: NODE,
     height: NODE,
     borderRadius: NODE / 2,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 3,
+  },
+  capSheen: {
+    position: 'absolute',
+    left: 4,
+    top: 4,
+    right: 4,
+    bottom: 4,
+    borderRadius: NODE / 2 - 4,
     borderWidth: 2,
     borderColor: 'rgba(255,255,255,0.35)',
   },
