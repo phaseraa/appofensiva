@@ -33,7 +33,7 @@
       "output": "single",
       "favicon": "./assets/images/favicon.png"
     },
-    "plugins": [
+  "plugins": [
       "expo-router",
       "expo-font",
       "expo-web-browser",
@@ -42,7 +42,17 @@
       "expo-asset",
       "expo-notifications",
       "expo-image-picker",
-      "expo-av"
+      "expo-av",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": false,
+            "enableShrinkResourcesInReleaseBuilds": false,
+            "extraProguardRules": "-dontwarn expo.modules.core.interfaces.services.KeepAwakeManager\n-dontwarn expo.modules.kotlin.types.AnyTypeProvider\n-dontwarn expo.modules.kotlin.types.LazyKType"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
