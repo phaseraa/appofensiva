@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Snowflake } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
+import { useFontPreference, FONT_OPTIONS } from '@/hooks/useFontPreference';
 import { AVATAR_OPTIONS, FREEZE_COST, MAX_FREEZES } from '@/lib/types';
 
 export function SettingsModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { data, setProfile, setTheme, buyFreeze, theme, streak, isDark } = useHabitData();
+  const { fontFamily, setFontFamily } = useFontPreference();
   const [name, setName] = useState(data.profile.name);
 
   useEffect(() => {
@@ -72,6 +74,35 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
             </Pressable>
           </View>
 
+          <Text style={[styles.section, { color: theme.textMuted }]}>Estilo de Fonte</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.fontRow}
+          >
+            {FONT_OPTIONS.map((option) => {
+              const selected = fontFamily === option.id;
+              return (
+                <Pressable
+                  key={option.id}
+                  style={[
+                    styles.fontCard,
+                    { backgroundColor: theme.cardAlt, borderColor: theme.border },
+                    selected && { borderColor: theme.primary, borderWidth: 3 },
+                  ]}
+                  onPress={() => setFontFamily(option.id)}
+                >
+                  <Text style={[styles.fontPreview, { fontFamily: option.previewFamily, color: theme.text }]}>
+                    {option.label}
+                  </Text>
+                  {selected && (
+                    <Text style={[styles.fontSelected, { color: theme.primary }]}>Selecionada</Text>
+                  )}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
           <Text style={[styles.section, { color: theme.textMuted }]}>Bloqueios de Ofensiva</Text>
           <View style={[styles.freezeCard, { backgroundColor: theme.blueSoft }]}>
             <Snowflake size={28} color={theme.blue} />
@@ -121,6 +152,27 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter-Bold',
     fontSize: 13,
     marginTop: 6,
+  },
+  fontRow: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingRight: 16,
+  },
+  fontCard: {
+    width: 170,
+    borderRadius: 14,
+    borderWidth: 2,
+    padding: 14,
+    gap: 6,
+    justifyContent: 'center',
+  },
+  fontPreview: {
+    fontSize: 19,
+    lineHeight: 26,
+  },
+  fontSelected: {
+    fontFamily: 'Inter-Bold',
+    fontSize: 11,
   },
   avatarRow: {
     flexDirection: 'row',
