@@ -80,7 +80,8 @@ export function ChestNode({ sway, opened, canOpen, theme, onOpen }: ChestNodePro
               style={[styles.glowRing, { borderColor: theme.yellow }, glowStyle]}
             />
           )}
-          <Animated.View style={[styles.capShadow, pressStyle]}>
+          <Animated.View style={[styles.capStack, pressStyle]}>
+            <View style={styles.capBack} />
             <View
               style={[
                 styles.cap,
@@ -143,11 +144,17 @@ const styles = StyleSheet.create({
     borderRadius: (NODE + 18) / 2,
     borderWidth: 3,
   },
-  capShadow: {
-    width: NODE,
+  capStack: {
+    width: NODE + 5,
     height: NODE + 6,
-    borderRadius: NODE / 2 + 2,
-    alignItems: 'center',
+  },
+  capBack: {
+    position: 'absolute',
+    left: 0,
+    top: 6,
+    width: NODE,
+    height: NODE,
+    borderRadius: NODE / 2,
     backgroundColor: '#E5A400',
   },
   cap: {

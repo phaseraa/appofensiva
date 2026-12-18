@@ -277,8 +277,8 @@ function PathNode({
     transform: [{ translateX: press.value * -5 }, { translateY: press.value * 6 }],
   }));
 
-  const face = done ? theme.yellow : theme.blue;
-  const edge = done ? '#C98A00' : '#1277A8';
+  const face = done ? theme.yellow : '#A8F2E7';
+  const edge = done ? '#C98A00' : '#69C9BB';
 
   return (
     <View style={{ transform: [{ translateX: sway }] }}>
@@ -299,7 +299,7 @@ function PathNode({
               {done ? (
                 <Check size={38} color="#FFFFFF" strokeWidth={3.5} />
               ) : (
-                <Text style={styles.nodeIcon}>{icon}</Text>
+                <Text style={[styles.nodeIcon, { color: '#133833' }]}>{icon}</Text>
               )}
               <View pointerEvents="none" style={styles.capSheen} />
             </View>
