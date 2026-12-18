@@ -43,6 +43,7 @@ import { GreatVibes_400Regular } from '@expo-google-fonts/great-vibes';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import { HabitDataProvider } from '@/hooks/useHabitData';
 import { FontPreferenceProvider } from '@/hooks/useFontPreference';
+import { WallpaperProvider } from '@/hooks/useWallpaperPreference';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -90,13 +91,15 @@ export default function RootLayout() {
 
   return (
     <FontPreferenceProvider>
-      <HabitDataProvider>
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="+not-found" />
-        </Stack>
-        <StatusBar style="auto" />
-      </HabitDataProvider>
+      <WallpaperProvider>
+        <HabitDataProvider>
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="+not-found" />
+          </Stack>
+          <StatusBar style="auto" />
+        </HabitDataProvider>
+      </WallpaperProvider>
     </FontPreferenceProvider>
   );
 }

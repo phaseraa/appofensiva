@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ImageBackground, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import LottieView from 'lottie-react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { Plus, Snowflake } from 'lucide-react-native';
@@ -13,6 +13,7 @@ import { CelebrationModal } from '@/components/CelebrationModal';
 import { OnboardingModal } from '@/components/OnboardingModal';
 import { XP_PER_TASK, XP_DAY_BONUS } from '@/lib/types';
 import type { Habit } from '@/lib/types';
+import { useWallpaper } from '@/hooks/useWallpaperPreference';
 
 export default function HojeScreen() {
   const {
@@ -33,6 +34,7 @@ export default function HojeScreen() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pendingHabit, setPendingHabit] = useState<Habit | null>(null);
   const [celebrate, setCelebrate] = useState(false);
+  const { wallpaper } = useWallpaper();
 
   // Quando o dia fecha (última tarefa confirmada), dispara a comemoração.
   // Apenas transições durante a sessão comemoram: reabrir o app com o dia
@@ -68,17 +70,32 @@ export default function HojeScreen() {
       ? 'worried'
       : 'idle';
 
+  const background = wallpaper.source ? (
+    <View pointerEvents="none" style={styles.wallpaperBackground}>
+      <ImageBackground
+        source={wallpaper.source}
+        style={StyleSheet.absoluteFill}
+        imageStyle={{ resizeMode: 'cover' }}
+        blurRadius={Platform.OS === 'web' ? 0 : 2}
+      >
+        <View style={[styles.wallpaperScrim, { backgroundColor: theme.overlay }]} />
+      </ImageBackground>
+    </View>
+  ) : (
+    <View pointerEvents="none" style={styles.lottieBackground}>
+      <LottieView
+        source={require('@/assets/animations/gatofundo.json')}
+        autoPlay
+        loop
+        resizeMode="cover"
+        style={{ flex: 1, opacity: 0.3 }}
+      />
+    </View>
+  );
+
   return (
     <View style={[styles.safe, { backgroundColor: theme.background }]}>
-      <View pointerEvents="none" style={styles.lottieBackground}>
-        <LottieView
-          source={require('@/assets/animations/gatofundo.json')}
-          autoPlay
-          loop
-          resizeMode="cover"
-          style={{ flex: 1, opacity: 0.3 }}
-        />
-      </View>
+      {background}
       <View style={styles.contentLayer}>
         <AppHeader onOpenSettings={() => setSettingsOpen(true)} />
 
@@ -156,6 +173,14 @@ const styles = StyleSheet.create({
   lottieBackground: {
     ...StyleSheet.absoluteFill,
     zIndex: 0,
+  },
+  wallpaperBackground: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 0,
+  },
+  wallpaperScrim: {
+    ...StyleSheet.absoluteFill,
+    opacity: 0.45,
   },
   contentLayer: {
     flex: 1,

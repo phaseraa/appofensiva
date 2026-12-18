@@ -4,6 +4,7 @@ import { Camera, ChevronDown, Pencil, Plus, Snowflake, Trash2 } from 'lucide-rea
 import * as ImagePicker from 'expo-image-picker';
 import { useHabitData } from '@/hooks/useHabitData';
 import { useFontPreference, FONT_OPTIONS } from '@/hooks/useFontPreference';
+import { useWallpaper, WALLPAPER_OPTIONS } from '@/hooks/useWallpaperPreference';
 import { FREEZE_COST, MAX_FREEZES, HABIT_COLORS, HABIT_ICONS, type Habit } from '@/lib/types';
 
 type SettingsTab = 'perfil' | 'aparencia' | 'metas' | 'lembretes';
@@ -246,9 +247,68 @@ function PerfilTab() {
 function AparenciaTab() {
   const { setTheme, theme, isDark } = useHabitData();
   const { fontFamily, setFontFamily } = useFontPreference();
+  const { wallpaper, setWallpaper, setGalleryWallpaper } = useWallpaper();
+
+  const pickWallpaper = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (permission.status !== 'granted') {
+      Alert.alert('Permissão necessária', 'Permita o acesso à galeria para escolher um plano de fundo.');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.7,
+    });
+    if (!result.canceled && result.assets.length > 0) {
+      setGalleryWallpaper(result.assets[0].uri);
+    }
+  };
 
   return (
     <SettingsScroll>
+      <Text style={[styles.section, { color: theme.textMuted }]}>Plano de Fundo</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.wallpaperRow}>
+        <Pressable
+          style={[
+            styles.wallpaperThumb,
+            styles.wallpaperPadrao,
+            { borderColor: theme.border },
+            wallpaper.id === 'padrao' && { borderWidth: 3, borderColor: theme.primary },
+          ]}
+          onPress={() => setWallpaper('padrao')}
+        >
+          <Text style={[styles.wallpaperPadraoText, { color: theme.textMuted }]}>Padrão</Text>
+          {wallpaper.id === 'padrao' && (
+            <Text style={[styles.wallpaperSelected, { color: theme.primary }]}>Selecionado</Text>
+          )}
+        </Pressable>
+
+        {WALLPAPER_OPTIONS.map((option) => {
+          const selected = wallpaper.id === option.id;
+          return (
+            <Pressable
+              key={option.id}
+              style={[styles.wallpaperThumb, { borderColor: theme.border }, selected && { borderWidth: 3, borderColor: theme.primary }]}
+              onPress={() => setWallpaper(option.id)}
+            >
+              <Image source={option.source} style={styles.wallpaperImage} resizeMode="cover" />
+              <View style={styles.wallpaperLabelWrap}>
+                <Text style={[styles.wallpaperLabel, { color: theme.text }]}>{option.label}</Text>
+                {selected && <Text style={[styles.wallpaperSelected, { color: theme.primary }]}>Selecionado</Text>}
+              </View>
+            </Pressable>
+          );
+        })}
+
+        <Pressable
+          style={[styles.wallpaperThumb, styles.wallpaperAdd, { borderColor: theme.border }, wallpaper.id === 'galeria' && { borderWidth: 3, borderColor: theme.primary }]}
+          onPress={pickWallpaper}
+        >
+          <Plus size={28} color={theme.primary} />
+          <Text style={[styles.wallpaperPadraoText, { color: theme.textMuted }]}>Galeria</Text>
+        </Pressable>
+      </ScrollView>
+
       <Text style={[styles.section, { color: theme.textMuted }]}>Tema</Text>
       <View style={styles.themeRow}>
         <Pressable
@@ -598,6 +658,41 @@ const styles = StyleSheet.create({
   },
   themeButtonText: { fontFamily: 'Inter-Bold', fontSize: 15 },
   fontRow: { flexDirection: 'row', gap: 10, paddingRight: 16 },
+  wallpaperRow: { flexDirection: 'row', gap: 10, paddingRight: 16, alignItems: 'center' },
+  wallpaperThumb: {
+    width: 112,
+    height: 168,
+    borderRadius: 14,
+    borderWidth: 2,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  wallpaperPadrao: { backgroundColor: '#8899AA33', gap: 6 },
+  wallpaperPadraoText: {
+    fontFamily: 'Inter-Bold',
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  wallpaperAdd: { gap: 6, borderStyle: 'dashed' },
+  wallpaperImage: { position: 'absolute', width: '100%', height: '100%' },
+  wallpaperLabelWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    padding: 6,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    alignItems: 'center',
+  },
+  wallpaperLabel: {
+    fontFamily: 'Inter-Bold',
+    fontSize: 12,
+  },
+  wallpaperSelected: {
+    fontFamily: 'Inter-Bold',
+    fontSize: 10,
+  },
   fontCard: {
     width: 170,
     borderRadius: 14,
