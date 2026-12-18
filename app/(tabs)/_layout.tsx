@@ -6,16 +6,26 @@ function TabIcon({
   focused,
   Icon,
   color,
+  lit,
 }: {
   focused: boolean;
   Icon: typeof Flame;
   color: unknown;
+  lit?: boolean;
 }) {
-  return <Icon size={24} color={String(color)} strokeWidth={focused ? 2.5 : 2} />;
+  const isFireLit = Boolean(lit);
+  return (
+    <Icon
+      size={24}
+      color={isFireLit ? '#FF4B4B' : String(color)}
+      fill={isFireLit ? '#FF9600' : 'transparent'}
+      strokeWidth={focused ? 2.5 : 2}
+    />
+  );
 }
 
 export default function TabsLayout() {
-  const { theme } = useHabitData();
+  const { theme, dayComplete } = useHabitData();
 
   return (
     <Tabs
@@ -40,7 +50,7 @@ export default function TabsLayout() {
         options={{
           title: 'Hoje',
           tabBarIcon: ({ focused, color }) => (
-            <TabIcon focused={focused} Icon={Flame} color={color} />
+            <TabIcon focused={focused} Icon={Flame} color={color} lit={dayComplete} />
           ),
         }}
       />
