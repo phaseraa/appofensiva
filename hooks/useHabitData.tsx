@@ -11,7 +11,7 @@ import {
 import { AppState, StatusBar } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AppData, DayRecord, Habit, ThemeMode } from '@/lib/types';
-import { XP_DAY_BONUS, XP_PER_TASK } from '@/lib/types';
+import { XP_DAY_BONUS, XP_PER_TASK, POTION_COST, POTION_DURATION_MS } from '@/lib/types';
 import { addDays, dayDiff, todayKey } from '@/lib/date';
 import { darkColors, lightColors, type ThemeColors } from '@/lib/theme';
 
@@ -24,6 +24,8 @@ const EMPTY_DATA: AppData = {
   xp: 0,
   freezes: 0,
   openedChests: [],
+  potions: 0,
+  xpBoostUntil: null,
   profile: { name: 'Aventureiro', avatar: '🐱', username: 'aventureiro', photoUri: null },
   theme: 'light',
   lastActiveDate: null,
@@ -40,6 +42,8 @@ function normalize(raw: unknown): AppData {
     xp: typeof d.xp === 'number' ? d.xp : 0,
     freezes: typeof d.freezes === 'number' ? d.freezes : 0,
     openedChests: Array.isArray(d.openedChests) ? d.openedChests : [],
+    potions: typeof d.potions === 'number' ? d.potions : 0,
+    xpBoostUntil: typeof d.xpBoostUntil === 'number' ? d.xpBoostUntil : null,
     profile:
       d.profile && typeof d.profile === 'object'
         ? {
@@ -110,9 +114,13 @@ interface HabitContextValue {
   addHabit: (name: string, icon: string, color: string) => void;
   editHabit: (id: string, name: string, icon: string, color: string) => void;
   removeHabit: (id: string) => void;
+  moveHabit: (id: string, direction: -1 | 1) => void;
   completeHabit: (id: string) => void;
   setOnboarded: () => void;
   buyFreeze: () => boolean;
+  buyPotion: () => boolean;
+  usePotion: () => boolean;
+  xpBoostActive: boolean;
   setProfile: (name: string, username: string) => void;
   setProfilePhoto: (photoUri: string | null) => void;
   setTheme: (theme: ThemeMode) => void;
@@ -208,6 +216,19 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
 
   const activeHabits = useMemo(() => data.habits, [data.habits]);
 
+  const xpBoostActive = !!(data.xpBoostUntil && data.xpBoostUntil > Date.now());
+
+  const moveHabit = useCallback((id: string, direction: -1 | 1) => {
+    commit((prev) => {
+      const index = prev.habits.findIndex((h) => h.id === id);
+      const target = index + direction;
+      if (index === -1 || target < 0 || target >= prev.habits.length) return prev;
+      const habits = [...prev.habits];
+      [habits[index], habits[target]] = [habits[target], habits[index]];
+      return { ...prev, habits };
+    });
+  }, [commit]);
+
   const todayRecord = useMemo(
     () => data.history.find((r) => r.date === today),
     [data.history, today]
@@ -285,13 +306,18 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
         const nowComplete =
           active.length > 0 && active.every((h) => completedHabitIds.includes(h.id));
 
-        let xp = prev.xp + XP_PER_TASK;
+        let xp = prev.xp;
+        if (xpBoostActive) {
+          xp += XP_PER_TASK * 2;
+        } else {
+          xp += XP_PER_TASK;
+        }
         if (nowComplete) xp += XP_DAY_BONUS;
 
         return { ...prev, history, xp };
       });
     },
-    [commit, today]
+    [commit, today, xpBoostActive]
   );
 
   const setOnboarded = useCallback(() => {
@@ -304,6 +330,26 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
       if (prev.freezes >= 2 || prev.xp < 50) return prev;
       ok = true;
       return { ...prev, freezes: prev.freezes + 1, xp: prev.xp - 50 };
+    });
+    return ok;
+  }, [commit]);
+
+  const buyPotion = useCallback(() => {
+    let ok = false;
+    commit((prev) => {
+      if (prev.xp < POTION_COST) return prev;
+      ok = true;
+      return { ...prev, xp: prev.xp - POTION_COST, potions: prev.potions + 1 };
+    });
+    return ok;
+  }, [commit]);
+
+  const usePotion = useCallback(() => {
+    let ok = false;
+    commit((prev) => {
+      if (prev.potions <= 0 || (prev.xpBoostUntil && prev.xpBoostUntil > Date.now())) return prev;
+      ok = true;
+      return { ...prev, potions: prev.potions - 1, xpBoostUntil: Date.now() + POTION_DURATION_MS };
     });
     return ok;
   }, [commit]);
@@ -373,9 +419,13 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     addHabit,
     editHabit,
     removeHabit,
+    moveHabit,
     completeHabit,
     setOnboarded,
     buyFreeze,
+    buyPotion,
+    usePotion,
+    xpBoostActive,
     setProfile,
     setProfilePhoto,
     setTheme,

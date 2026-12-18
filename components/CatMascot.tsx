@@ -1,8 +1,10 @@
-import { useEffect, useMemo } from 'react';
-import Animated, { useSharedValue, withRepeat, withSpring } from 'react-native-reanimated';
-import { View, Text, StyleSheet } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, StyleSheet, Pressable, type GestureResponderEvent } from 'react-native';
+import Animated, { useSharedValue, withRepeat, withSpring, withSequence, withTiming } from 'react-native-reanimated';
 import LottieView from 'lottie-react-native';
+import { useAudioPlayer } from 'expo-audio';
 import type { ThemeColors } from '@/lib/theme';
+import meowSound from '@/assets/sounds/meow.mp3';
 
 export type CatMood = 'idle' | 'worried' | 'celebrating';
 
@@ -12,6 +14,8 @@ const MESSAGES: Record<CatMood, string[]> = {
   celebrating: ['MIÁU! Perfeito!', 'Dia fechado!', 'Você é demais!', 'Ofensiva garantida!'],
 };
 
+const LONG_PRESS_MS = 350;
+
 interface CatMascotProps {
   mood: CatMood;
   theme: ThemeColors;
@@ -19,6 +23,15 @@ interface CatMascotProps {
 
 export function CatMascot({ mood, theme }: CatMascotProps) {
   const breathe = useSharedValue(1);
+  const shakeX = useSharedValue(0);
+  const dragX = useSharedValue(0);
+  const heldScale = useSharedValue(1);
+  const player = useAudioPlayer(meowSound);
+  const playerRef = useRef(player);
+  playerRef.current = player;
+  const [held, setHeld] = useState(false);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dragGestureRef = useRef(false);
 
   useEffect(() => {
     breathe.value = withRepeat(
@@ -33,9 +46,58 @@ export function CatMascot({ mood, theme }: CatMascotProps) {
     return list[Math.floor(Date.now() / 60000) % list.length];
   }, [mood]);
 
+  const playMeow = () => {
+    try {
+      playerRef.current.seekTo(0);
+      playerRef.current.play();
+    } catch {
+      // som indisponível: segue sem áudio
+    }
+  };
+
+  const handlePress = () => {
+    if (dragGestureRef.current) {
+      dragGestureRef.current = false;
+      return;
+    }
+    playMeow();
+    shakeX.value = withSequence(
+      withTiming(-8, { duration: 60 }),
+      withTiming(8, { duration: 60 }),
+      withTiming(-5, { duration: 60 }),
+      withTiming(0, { duration: 60 })
+    );
+  };
+
+  const handleLongPress = () => {
+    dragGestureRef.current = true;
+    setHeld(true);
+    heldScale.value = withSpring(1.08, { damping: 14, stiffness: 200 });
+  };
+
+  const handleMove = (e: GestureResponderEvent) => {
+    if (!held) return;
+    const maxShift = 130;
+    const next = Math.max(-maxShift, Math.min(maxShift, e.nativeEvent.locationX - 75));
+    dragX.value = withSpring(next, { damping: 20, stiffness: 220 });
+  };
+
+  const handleRelease = () => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+    if (!held) return;
+    setHeld(false);
+    heldScale.value = withSpring(1, { damping: 14, stiffness: 200 });
+  };
+
   return (
-    <View pointerEvents="none" style={styles.wrap}>
-      <View style={styles.bubbleWrap}>
+    <View pointerEvents="box-none" style={styles.wrap}>
+      <Animated.View
+        pointerEvents="box-none"
+        style={[styles.bubbleWrap, { transform: [{ translateX: dragX }] }]}
+      >
         <View style={[styles.bubble, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <Text style={[styles.bubbleText, { color: theme.text }]}>{message}</Text>
         </View>
@@ -47,14 +109,47 @@ export function CatMascot({ mood, theme }: CatMascotProps) {
             ]}
           />
         </View>
-      </View>
-      <Animated.View style={[{ transform: [{ scale: breathe.value }] }, styles.catWrap]}>
-        <LottieView
-          source={require('@/assets/animations/pookie.json')}
-          autoPlay
-          loop
-          style={styles.catLottie}
-        />
+      </Animated.View>
+      <Animated.View
+        pointerEvents="box-none"
+        style={[
+          styles.catWrap,
+          {
+            transform: [
+              { translateX: dragX },
+              { scale: breathe.value },
+            ],
+          },
+        ]}
+      >
+        <Animated.View
+          style={[
+            styles.catPressableWrap,
+            {
+              transform: [
+                { translateX: shakeX },
+                { scale: heldScale },
+              ],
+            },
+            held && styles.catHeld,
+          ]}
+        >
+          <Pressable
+            onPress={handlePress}
+            onLongPress={handleLongPress}
+            onPressOut={handleRelease}
+            onPressMove={handleMove}
+            delayLongPress={LONG_PRESS_MS}
+            style={styles.catPressable}
+          >
+            <LottieView
+              source={require('@/assets/animations/pookie.json')}
+              autoPlay
+              loop
+              style={styles.catLottie}
+            />
+          </Pressable>
+        </Animated.View>
       </Animated.View>
     </View>
   );
@@ -67,6 +162,7 @@ const styles = StyleSheet.create({
   },
   bubbleWrap: {
     alignItems: 'center',
+    marginTop: -28,
   },
   bubble: {
     borderRadius: 20,
@@ -103,6 +199,30 @@ const styles = StyleSheet.create({
     width: 150,
     height: 150,
     marginTop: -12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  catPressableWrap: {
+    width: 150,
+    height: 150,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 75,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  catHeld: {
+    borderColor: '#FF9600',
+    backgroundColor: 'rgba(255, 150, 0, 0.12)',
+    shadowColor: '#FF9600',
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 10,
+  },
+  catPressable: {
+    width: 150,
+    height: 150,
     alignItems: 'center',
     justifyContent: 'center',
   },

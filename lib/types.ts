@@ -27,6 +27,8 @@ export interface AppData {
   xp: number;
   freezes: number;
   openedChests: string[];
+  potions: number;
+  xpBoostUntil: number | null;
   profile: Profile;
   theme: ThemeMode;
   lastActiveDate: string | null;
@@ -67,6 +69,8 @@ export const XP_PER_CHEST = 25;
 export const FREEZE_COST = 50;
 export const MAX_FREEZES = 2;
 export const XP_PER_LEVEL = 100;
+export const POTION_COST = 100;
+export const POTION_DURATION_MS = 30 * 60 * 1000;
 
 export function levelFromXp(xp: number): number {
   return Math.floor(xp / XP_PER_LEVEL) + 1;

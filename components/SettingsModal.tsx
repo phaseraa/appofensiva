@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Camera, ChevronDown, Pencil, Plus, Snowflake, Trash2 } from 'lucide-react-native';
+import { Camera, ChevronDown, ChevronUp, FlaskConical, Pencil, Plus, Snowflake, Trash2 } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import Slider from '@react-native-community/slider';
 import { useHabitData } from '@/hooks/useHabitData';
 import { useFontPreference, FONT_OPTIONS } from '@/hooks/useFontPreference';
 import { useWallpaper, WALLPAPER_OPTIONS } from '@/hooks/useWallpaperPreference';
-import { FREEZE_COST, MAX_FREEZES, HABIT_COLORS, HABIT_ICONS, type Habit } from '@/lib/types';
+import { POTION_COST, POTION_DURATION_MS, FREEZE_COST, MAX_FREEZES, HABIT_COLORS, HABIT_ICONS, type Habit } from '@/lib/types';
 
-type SettingsTab = 'perfil' | 'aparencia' | 'metas' | 'lembretes';
+const POTION_DURATION_MIN = POTION_DURATION_MS / 60000;
+
+type SettingsTab = 'perfil' | 'aparencia' | 'metas' | 'loja';
 
 interface Draft {
   id: string | null;
@@ -23,7 +25,7 @@ const TABS: { id: SettingsTab; label: string }[] = [
   { id: 'perfil', label: 'Perfil' },
   { id: 'aparencia', label: 'Aparência' },
   { id: 'metas', label: 'Metas' },
-  { id: 'lembretes', label: 'Lembretes' },
+  { id: 'loja', label: 'Loja' },
 ];
 
 export function SettingsModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
@@ -53,6 +55,13 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
                   ]}
                   onPress={() => setTab(t.id)}
                 >
+                  {t.id === 'loja' && (
+                    <FlaskConical
+                      size={14}
+                      color={active ? theme.onPrimary : theme.textMuted}
+                      strokeWidth={2.5}
+                    />
+                  )}
                   <Text style={[styles.tabText, { color: active ? theme.onPrimary : theme.textMuted }]}>
                     {t.label}
                   </Text>
@@ -64,7 +73,7 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
           {tab === 'perfil' && <PerfilTab />}
           {tab === 'aparencia' && <AparenciaTab />}
           {tab === 'metas' && <MetasTab />}
-          {tab === 'lembretes' && <LembretesTab />}
+          {tab === 'loja' && <LojaTab />}
         </Pressable>
       </Pressable>
     </Modal>
@@ -373,8 +382,9 @@ function AparenciaTab() {
 }
 
 function MetasTab() {
-  const { data, loading, theme, addHabit, editHabit, removeHabit } = useHabitData();
+  const { data, loading, theme, addHabit, editHabit, removeHabit, moveHabit } = useHabitData();
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Habit | null>(null);
 
   const openNew = () => setDraft(emptyDraft);
   const openEdit = (habit: Habit) =>
@@ -390,12 +400,7 @@ function MetasTab() {
     setDraft(null);
   };
 
-  const confirmRemove = (habit: Habit) => {
-    Alert.alert('Excluir meta', `Excluir "${habit.name}"? O progresso desse hábito no histórico também será removido.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Excluir', style: 'destructive', onPress: () => removeHabit(habit.id) },
-    ]);
-  };
+  const confirmRemove = (habit: Habit) => setPendingDelete(habit);
 
   return (
     <View style={styles.metasWrap}>
@@ -405,16 +410,35 @@ function MetasTab() {
             Você ainda não tem metas. Toque no botão + para criar a primeira.
           </Text>
         ) : (
-          data.habits.map((habit) => (
+          data.habits.map((habit, index) => (
             <View key={habit.id} style={[styles.metasCard, { backgroundColor: theme.cardAlt, borderColor: theme.border }]}>
               <View style={[styles.iconWrap, { backgroundColor: `${habit.color}22` }]}>
                 <Text style={styles.iconText}>{habit.icon}</Text>
               </View>
               <Text style={[styles.metasCardName, { color: theme.text }]}>{habit.name}</Text>
+              <View style={styles.moveCol} pointerEvents="box-none">
+                <Pressable
+                  hitSlop={6}
+                  disabled={index === 0}
+                  onPress={() => moveHabit(habit.id, -1)}
+                >
+                  <ChevronUp size={18} color={index === 0 ? theme.track : theme.textMuted} />
+                </Pressable>
+                <Pressable
+                  hitSlop={6}
+                  disabled={index === data.habits.length - 1}
+                  onPress={() => moveHabit(habit.id, 1)}
+                >
+                  <ChevronDown
+                    size={18}
+                    color={index === data.habits.length - 1 ? theme.track : theme.textMuted}
+                  />
+                </Pressable>
+              </View>
               <Pressable style={styles.iconButton} onPress={() => openEdit(habit)}>
                 <Pencil size={20} color={theme.blue} />
               </Pressable>
-              <Pressable style={styles.iconButton} onPress={() => confirmRemove(habit)}>
+              <Pressable style={styles.iconButton} hitSlop={6} onPress={() => confirmRemove(habit)}>
                 <Trash2 size={20} color={theme.red} />
               </Pressable>
             </View>
@@ -426,6 +450,36 @@ function MetasTab() {
         <Plus size={24} color={theme.onPrimary} />
       </Pressable>
 
+      <Modal visible={pendingDelete !== null} transparent animationType="fade">
+        <Pressable style={[styles.modalBackdrop, { backgroundColor: theme.overlay }]} onPress={() => setPendingDelete(null)}>
+          <Pressable style={[styles.modalCard, { backgroundColor: theme.card }]} onPress={() => {}}>
+            {pendingDelete && (
+              <>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>Excluir meta?</Text>
+                <Text style={[styles.deleteWarning, { color: theme.textMuted }]}>
+                  Você tem certeza que deseja excluir "{pendingDelete.name}"? Essa ação é definitiva:
+                  {'\n'}não será possível recuperar a meta nem o progresso dela depois.
+                </Text>
+                <View style={styles.modalActions}>
+                  <Pressable style={[styles.button, { backgroundColor: theme.cardAlt }]} onPress={() => setPendingDelete(null)}>
+                    <Text style={[styles.buttonSecondaryText, { color: theme.textMuted }]}>Cancelar</Text>
+                  </Pressable>
+                  <Pressable
+                    style={[styles.button, styles.button3d, { backgroundColor: theme.red, borderBottomColor: theme.red }]}
+                    onPress={() => {
+                      removeHabit(pendingDelete.id);
+                      setPendingDelete(null);
+                    }}
+                  >
+                    <Text style={[styles.buttonPrimaryText, { color: '#FFFFFF' }]}>Excluir</Text>
+                  </Pressable>
+                </View>
+              </>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       <Modal visible={draft !== null} transparent animationType="fade">
         <Pressable style={[styles.modalBackdrop, { backgroundColor: theme.overlay }]} onPress={() => setDraft(null)}>
           <Pressable style={[styles.modalCard, { backgroundColor: theme.card }]} onPress={() => {}}>
@@ -434,7 +488,7 @@ function MetasTab() {
                 <Text style={[styles.modalTitle, { color: theme.text }]}>{draft.id ? 'Editar meta' : 'Nova meta'}</Text>
                 <TextInput
                   style={[styles.input, { borderColor: theme.border, color: theme.text, backgroundColor: theme.cardAlt }]}
-                  placeholder="Ex.: Beber 2L de água"
+                  placeholder="Escreva aqui"
                   placeholderTextColor={theme.textMuted}
                   value={draft.name}
                   onChangeText={(name) => setDraft({ ...draft, name })}
@@ -490,29 +544,87 @@ function MetasTab() {
   );
 }
 
-function LembretesTab() {
-  const { data, theme, streak, buyFreeze } = useHabitData();
-  const canBuy = data.freezes < MAX_FREEZES && data.xp >= FREEZE_COST;
+function LojaTab() {
+  const { data, theme, streak, buyFreeze, buyPotion, usePotion, xpBoostActive } = useHabitData();
+  const canBuyFreeze = data.freezes < MAX_FREEZES && data.xp >= FREEZE_COST;
+  const canBuyPotion = data.xp >= POTION_COST;
+  const canUsePotion = data.potions > 0 && !xpBoostActive;
 
   return (
     <SettingsScroll>
-      <Text style={[styles.section, { color: theme.textMuted }]}>Bloqueios de Ofensiva</Text>
-      <View style={[styles.freezeCard, { backgroundColor: theme.blueSoft }]}>
+      <Text style={[styles.section, { color: theme.textMuted }]}>Consumíveis</Text>
+      <View style={[styles.shopCard, { backgroundColor: theme.blueSoft }]}>
         <Snowflake size={28} color={theme.blue} />
-        <Text style={[styles.freezeInfo, { color: theme.text }]}>
-          {data.freezes} de {MAX_FREEZES} bloqueios · Ofensiva atual: {streak}
+        <Text style={[styles.shopInfo, { color: theme.text }]}>
+          Bloqueio de Ofensiva · {data.freezes} de {MAX_FREEZES}
         </Text>
-        <Text style={[styles.freezeHint, { color: theme.textMuted }]}>Protege sua ofensiva se você perder um dia.</Text>
+        <Text style={[styles.shopHint, { color: theme.textMuted }]}>
+          Protege sua ofensiva se você perder um dia.
+        </Text>
+        <Pressable
+          style={[styles.buyButton, { backgroundColor: canBuyFreeze ? theme.primary : theme.track }]}
+          onPress={buyFreeze}
+          disabled={!canBuyFreeze}
+        >
+          <Text style={[styles.buyButtonText, { color: theme.onPrimary }]}>
+            {canBuyFreeze ? `Comprar (${FREEZE_COST} XP)` : 'XP insuficiente ou limite atingido'}
+          </Text>
+        </Pressable>
       </View>
-      <Pressable
-        style={[styles.buyButton, { backgroundColor: canBuy ? theme.primary : theme.track }]}
-        onPress={buyFreeze}
-        disabled={!canBuy}
-      >
-        <Text style={[styles.buyButtonText, { color: theme.onPrimary }]}>
-          {canBuy ? `Comprar bloqueio (${FREEZE_COST} XP)` : 'XP insuficiente ou limite atingido'}
+
+      <View style={[styles.shopCard, { backgroundColor: theme.primarySoft }]}>
+        <Text style={{ fontSize: 28 }}>⚗️</Text>
+        <Text style={[styles.shopInfo, { color: theme.text }]}>
+          Poção de XP em Dobro · estoque: {data.potions}
         </Text>
-      </Pressable>
+        <Text style={[styles.shopHint, { color: theme.textMuted }]}>
+          Cada tarefa vale o dobro de XP por {POTION_DURATION_MIN} minutos.
+        </Text>
+        {xpBoostActive ? (
+          <Text style={[styles.boostActiveText, { color: theme.primaryDark }]}>
+            ⚗️ XP em dobro ativo agora!
+          </Text>
+        ) : (
+          <View style={styles.potionRow}>
+            <Pressable
+              style={[styles.buyButton, styles.potionRowButton, { backgroundColor: canBuyPotion ? theme.primary : theme.track }]}
+              onPress={buyPotion}
+              disabled={!canBuyPotion}
+            >
+              <Text style={[styles.buyButtonText, { color: theme.onPrimary }]}>
+                {canBuyPotion ? `Comprar (${POTION_COST} XP)` : 'XP insuficiente'}
+              </Text>
+            </Pressable>
+            <Pressable
+              style={[styles.buyButton, styles.potionRowButton, { backgroundColor: canUsePotion ? theme.primary : theme.track }]}
+              onPress={usePotion}
+              disabled={!canUsePotion}
+            >
+              <Text style={[styles.buyButtonText, { color: theme.onPrimary }]}>
+                {canUsePotion ? 'Usar' : 'Sem poção'}
+              </Text>
+            </Pressable>
+          </View>
+        )}
+      </View>
+
+      <Text style={[styles.section, { color: theme.textMuted }]}>Ofensiva</Text>
+      <View style={[styles.shopCard, { backgroundColor: theme.cardAlt, borderColor: theme.border, borderWidth: 2 }]}>
+        <Text style={{ fontSize: 28 }}>🔥</Text>
+        <Text style={[styles.shopInfo, { color: theme.text }]}>Ofensiva atual: {streak}</Text>
+        <Text style={[styles.shopHint, { color: theme.textMuted }]}>
+          Complete todas as metas do dia para manter a chama acesa.
+        </Text>
+      </View>
+
+      <Text style={[styles.section, { color: theme.textMuted }]}>Futuros Itens / Rank</Text>
+      <View style={[styles.shopCard, { backgroundColor: theme.cardAlt, borderColor: theme.border, borderWidth: 2 }]}>
+        <Text style={{ fontSize: 28 }}>🏆</Text>
+        <Text style={[styles.shopInfo, { color: theme.text }]}>Em breve</Text>
+        <Text style={[styles.shopHint, { color: theme.textMuted }]}>
+          Novos itens e recompensas de rank chegarão aqui.
+        </Text>
+      </View>
     </SettingsScroll>
   );
 }
@@ -542,6 +654,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingVertical: 8,
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
   },
   tabText: {
     fontFamily: 'Inter-Bold',
@@ -726,8 +840,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter-Regular',
     fontSize: 12,
     lineHeight: 16,
-  },
-  buyButton: {
+  },  buyButton: {
     borderRadius: 14,
     paddingVertical: 14,
     alignItems: 'center',
@@ -742,6 +855,11 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 2,
   },
+  moveCol: {
+    gap: 2,
+    zIndex: 10,
+    elevation: 10,
+  },
   iconWrap: {
     width: 44,
     height: 44,
@@ -755,7 +873,41 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter-SemiBold',
     fontSize: 16,
   },
-  iconButton: { padding: 8 },
+  iconButton: { padding: 8, zIndex: 10, elevation: 10 },
+  deleteWarning: {
+    fontFamily: 'Inter-Regular',
+    fontSize: 14,
+    lineHeight: 21,
+    marginBottom: 14,
+  },
+  button3d: {
+    borderBottomWidth: 4,
+  },
+  shopCard: {
+    borderRadius: 16,
+    padding: 14,
+    gap: 4,
+  },
+  shopInfo: { fontFamily: 'Inter-Bold', fontSize: 14 },
+  shopHint: {
+    fontFamily: 'Inter-Regular',
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  boostActiveText: {
+    fontFamily: 'Inter-ExtraBold',
+    fontSize: 14,
+    marginTop: 4,
+  },
+  potionRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 4,
+  },
+  potionRowButton: {
+    flex: 1,
+    marginTop: 4,
+  },
   metasFab: {
     position: 'absolute',
     right: 20,

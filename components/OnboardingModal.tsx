@@ -116,7 +116,7 @@ export function OnboardingModal() {
                 style={[styles.nameInput, { color: theme.text }]}
                 value={name}
                 onChangeText={setName}
-                placeholder="Ex: Beber 2L de água"
+                placeholder="Escreva aqui"
                 placeholderTextColor={theme.textMuted}
                 onSubmitEditing={handleAdd}
               />

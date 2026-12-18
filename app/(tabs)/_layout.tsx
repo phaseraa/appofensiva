@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Flame, CalendarDays } from 'lucide-react-native';
+import { Flame, CalendarDays, FlaskConical } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
 
 function TabIcon({
