@@ -19,7 +19,6 @@ export default function HojeScreen() {
     data,
     loading,
     theme,
-    isDark,
     streak,
     streakGuaranteed,
     dayComplete,
@@ -99,22 +98,8 @@ export default function HojeScreen() {
                 }}
               />
             </Animated.View>
-            <View pointerEvents="none" style={styles.mascotOverlay}>
-              <View
-                style={[
-                  styles.mascotBand,
-                  {
-                    backgroundColor: isDark
-                      ? 'rgba(19, 31, 36, 0.88)'
-                      : 'rgba(255, 255, 255, 0.88)',
-                    borderColor: isDark
-                      ? 'rgba(255, 255, 255, 0.12)'
-                      : 'rgba(0, 0, 0, 0.08)',
-                  },
-                ]}
-              >
-                <CatMascot mood={catMood} theme={theme} />
-              </View>
+            <View pointerEvents="box-none" style={styles.mascotOverlay}>
+              <CatMascot mood={catMood} theme={theme} />
             </View>
           </View>
         )}
@@ -184,14 +169,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    zIndex: 10,
     alignItems: 'center',
-  },
-  mascotBand: {
-    borderRadius: 20,
-    borderWidth: 1.5,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
   },
   empty: {
     alignItems: 'center',
