@@ -1,0 +1,44 @@
+name: Build e Release APK (EAS)
+
+on:
+  push:
+    tags:
+      - 'v*' # Dispara só quando você der push em uma tag como v0.1.0-beta.1
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Configurar Expo e EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Gerar APK no EAS e baixar arquivo
+        run: |
+          eas build --platform android --profile preview --non-interactive --wait --json > build.json
+          APK_URL=$(node -e "const d = require('./build.json'); console.log(d.artifacts?.buildUrl || d[0]?.artifacts?.buildUrl || '');")
+          echo "APK_URL=$APK_URL" >> $GITHUB_ENV
+          curl -L "$APK_URL" -o "CloveTheCat-${GITHUB_REF_NAME}.apk"
+
+      - name: Publicar na aba Releases do GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          files: CloveTheCat-${{ github.ref_name }}.apk
+          prerelease: ${{ contains(github.ref_name, 'beta') || contains(github.ref_name, 'rc') }}
+          generate_release_notes: true
