@@ -35,16 +35,8 @@ export function CatMascot({ mood, theme }: CatMascotProps) {
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.bubbleRow}>
-        <View
-          style={[
-            styles.bubble,
-            { backgroundColor: theme.card, borderColor: theme.text, shadowColor: theme.text },
-          ]}
-        >
-          <Text style={[styles.bubbleText, { color: theme.text }]}>{message}</Text>
-        </View>
-        <View style={[styles.tailWrap, { backgroundColor: theme.card, borderColor: theme.text }]} />
+      <View style={[styles.bubble, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <Text style={[styles.bubbleText, { color: theme.text }]}>{message}</Text>
       </View>
       <Animated.View style={[{ transform: [{ scale: breathe.value }] }, styles.catWrap]}>
         <LottieView
@@ -61,40 +53,19 @@ export function CatMascot({ mood, theme }: CatMascotProps) {
 const styles = StyleSheet.create({
   wrap: {
     alignItems: 'center',
-    gap: 2,
-  },
-  bubbleRow: {
-    alignItems: 'flex-end',
+    gap: 6,
   },
   bubble: {
-    borderRadius: 22,
-    borderWidth: 2.5,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    maxWidth: 200,
-    marginBottom: 8,
-    shadowOpacity: 0.35,
-    shadowRadius: 0,
-    shadowOffset: { width: 2, height: 3 },
-    elevation: 4,
-  },
-  tailWrap: {
-    position: 'absolute',
-    bottom: -3,
-    right: 26,
-    width: 20,
-    height: 20,
-    borderRadius: 3,
-    borderWidth: 2.5,
-    borderTopLeftRadius: 0,
-    borderBottomRightRadius: 22,
-    transform: [{ rotate: '15deg' }],
+    borderRadius: 16,
+    borderWidth: 2,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    maxWidth: 190,
   },
   bubbleText: {
-    fontFamily: 'Inter-ExtraBold',
-    fontSize: 14,
-    lineHeight: 19,
-    textAlign: 'center',
+    fontFamily: 'Inter-Bold',
+    fontSize: 13,
+    lineHeight: 18,
   },
   catWrap: {
     width: 110,
