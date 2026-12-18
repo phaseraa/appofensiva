@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BlurView } from 'expo-blur';
 import LottieView from 'lottie-react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { Plus, Snowflake } from 'lucide-react-native';
@@ -12,6 +13,7 @@ import { ConfirmCompleteModal } from '@/components/ConfirmCompleteModal';
 import { CelebrationModal } from '@/components/CelebrationModal';
 import { OnboardingModal } from '@/components/OnboardingModal';
 import { XP_PER_TASK, XP_DAY_BONUS } from '@/lib/types';
+import { darkColors } from '@/lib/theme';
 import type { Habit } from '@/lib/types';
 
 export default function HojeScreen() {
@@ -62,6 +64,7 @@ export default function HojeScreen() {
     [activeHabits, todayRecord, dayComplete]
   );
 
+  const isDark = theme.background === darkColors.background;
   const catMood: CatMood = dayComplete
     ? 'celebrating'
     : streak > 0 && !streakGuaranteed
@@ -83,35 +86,46 @@ export default function HojeScreen() {
         <AppHeader onOpenSettings={() => setSettingsOpen(true)} />
 
         <View style={styles.freezeStrip}>
-          <Snowflake size={16} color={data.freezes > 0 ? theme.blue : theme.track} />
-          <Text style={[styles.freezeText, { color: theme.textMuted }]}>
-            {data.freezes > 0
-              ? `${data.freezes} bloqueio(s) de ofensiva ativo(s)`
-              : 'Sem bloqueios de ofensiva'}
-          </Text>
+          <Snowflake size={14} color={data.freezes > 0 ? theme.blue : theme.track} />
+          <Text style={[styles.freezeText, { color: theme.textMuted }]}>{data.freezes}</Text>
           <Text style={[styles.freezeXp, { color: theme.textMuted }]}>
-            +{XP_PER_TASK} XP por tarefa · +{XP_DAY_BONUS} XP ao fechar o dia
+            · +{XP_PER_TASK} XP por tarefa
           </Text>
         </View>
 
       {loading ? null : activeHabits.length === 0 ? (
         <EmptyState theme={theme} />
       ) : (
-        <>
-          <CatMascot mood={catMood} theme={theme} />
-          <Animated.View entering={FadeIn.delay(80)} style={styles.pathWrap}>
-            <HabitPath
-              entries={entries}
-              theme={theme}
-              isChestOpen={isChestOpen}
-              openChest={openChest}
-              requestComplete={(id) => {
-                const habit = activeHabits.find((h) => h.id === id);
-                if (habit) setPendingHabit(habit);
-              }}
-            />
+        <View style={styles.body}>
+          <Animated.View entering={FadeIn.delay(80)} style={styles.scrollWrap}>
+            <ScrollView
+              style={styles.scroll}
+              contentContainerStyle={styles.scrollContent}
+              showsVerticalScrollIndicator={false}
+            >
+              <HabitPath
+                entries={entries}
+                theme={theme}
+                isChestOpen={isChestOpen}
+                openChest={openChest}
+                requestComplete={(id) => {
+                  const habit = activeHabits.find((h) => h.id === id);
+                  if (habit) setPendingHabit(habit);
+                }}
+              />
+            </ScrollView>
           </Animated.View>
-        </>
+          <View pointerEvents="none" style={styles.mascotFloat}>
+            <View style={[styles.mascotCard, { borderColor: theme.border }]}>
+              <BlurView
+                intensity={isDark ? 60 : 55}
+                tint={isDark ? 'dark' : 'light'}
+                style={StyleSheet.absoluteFill}
+              />
+              <CatMascot mood={catMood} theme={theme} />
+            </View>
+          </View>
+        </View>
       )}
       </View>
 
@@ -174,9 +188,9 @@ const styles = StyleSheet.create({
   freezeStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
     paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingVertical: 6,
   },
   freezeText: {
     fontFamily: 'Inter-SemiBold',
@@ -185,11 +199,41 @@ const styles = StyleSheet.create({
   freezeXp: {
     fontFamily: 'Inter-Regular',
     fontSize: 12,
-    marginLeft: 'auto',
   },
-  pathWrap: {
+  body: {
     flex: 1,
+  },
+  scrollWrap: {
+    flex: 1,
+  },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingTop: 170,
     paddingHorizontal: 16,
+    paddingBottom: 24,
+  },
+  mascotFloat: {
+    position: 'absolute',
+    top: 8,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 10,
+  },
+  mascotCard: {
+    borderRadius: 26,
+    borderWidth: 1.5,
+    overflow: 'hidden',
+    paddingVertical: 8,
+    paddingHorizontal: 18,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 5,
   },
   empty: {
     alignItems: 'center',
