@@ -6,11 +6,8 @@ import Animated, {
   withSpring,
   withSequence,
   withDelay,
-  withRepeat,
-  withTiming,
-  Easing,
 } from 'react-native-reanimated';
-import { Check, Lock } from 'lucide-react-native';
+import { Check } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import type { ThemeColors } from '@/lib/theme';
 import { ChestNode } from './ChestNode';
@@ -67,15 +64,11 @@ export function HabitPath({
   openChest,
   requestComplete,
 }: HabitPathProps) {
-  // Índice do primeiro nó de meta ainda não concluído; anteriores estão liberados.
-  const firstUndone = entries.findIndex((e) => e.type === 'habit' && !e.done);
-
   return (
     <View style={styles.wrap}>
       {entries.map((entry, index) => {
         // Curva sinuosa: desloca alternando esquerda/direita descendo a trilha.
         const sway = index % 2 === 0 ? -46 : 46;
-        const unlocked = firstUndone === -1 || index <= firstUndone;
 
         if (entry.type === 'chest') {
           const opened = isChestOpen(entry.chestKey);
@@ -88,8 +81,8 @@ export function HabitPath({
             <View key={`chest-${entry.chestKey}`} style={styles.row}>
               <ChestNode
                 sway={sway}
-                opened={opened || (blockDone && index < firstUndone)}
-                canOpen={blockDone && !opened && (firstUndone === -1 || index < firstUndone)}
+                opened={opened}
+                canOpen={blockDone && !opened}
                 theme={theme}
                 onOpen={() => openChest(entry.chestKey)}
               />
@@ -103,8 +96,6 @@ export function HabitPath({
               name={entry.habit.name}
               icon={entry.habit.icon}
               done={entry.done}
-              current={firstUndone === index}
-              unlocked={unlocked}
               sway={sway}
               theme={theme}
               onPress={() => !entry.done && requestComplete(entry.habit.id)}
@@ -120,8 +111,6 @@ function PathNode({
   name,
   icon,
   done,
-  current,
-  unlocked,
   sway,
   theme,
   onPress,
@@ -129,8 +118,6 @@ function PathNode({
   name: string;
   icon: string;
   done: boolean;
-  current: boolean;
-  unlocked: boolean;
   sway: number;
   theme: ThemeColors;
   onPress: () => void;
@@ -147,44 +134,22 @@ function PathNode({
     }
   }, [done, scale]);
 
-  // Anel pulsante suave indicando a tarefa atual.
-  const pulse = useSharedValue(0);
-  useEffect(() => {
-    if (current && !done) {
-      pulse.value = withRepeat(
-        withSequence(
-          withTiming(1, { duration: 900, easing: Easing.out(Easing.ease) }),
-          withTiming(0, { duration: 900, easing: Easing.in(Easing.ease) })
-        ),
-        -1,
-        false
-      );
-    } else {
-      pulse.value = 0;
-    }
-  }, [current, done, pulse]);
-
   const popStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
-  }));
-
-  const ringStyle = useAnimatedStyle(() => ({
-    opacity: 0.65 * pulse.value,
-    transform: [{ scale: 1 + 0.12 * pulse.value }],
   }));
 
   const pressStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: press.value * 5 }],
   }));
 
-  const face = done ? theme.yellow : unlocked ? theme.blue : theme.track;
-  const faceDark = done ? '#E5A400' : unlocked ? theme.primaryDark : '#C6C9CC';
+  const face = done ? theme.yellow : theme.blue;
+  const faceDark = done ? '#E5A400' : theme.primaryDark;
 
   return (
     <View style={{ transform: [{ translateX: sway }] }}>
       <Pressable
-        onPress={() => unlocked && !done && onPress()}
-        disabled={!unlocked || done}
+        onPress={() => !done && onPress()}
+        disabled={done}
         onPressIn={() => {
           press.value = withSpring(1);
         }}
@@ -193,22 +158,10 @@ function PathNode({
         }}
       >
         <Animated.View style={[styles.nodeColumn, popStyle]}>
-          {current && !done && (
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.pulseRing,
-                { borderColor: theme.blue },
-                ringStyle,
-              ]}
-            />
-          )}
           <Animated.View style={[styles.capShadow, { backgroundColor: faceDark }, pressStyle]}>
             <View style={[styles.cap, { backgroundColor: face }]}>
               {done ? (
                 <Check size={38} color="#FFFFFF" strokeWidth={3.5} />
-              ) : !unlocked ? (
-                <Lock size={28} color="#FFFFFF" strokeWidth={2.5} />
               ) : (
                 <Text style={styles.nodeIcon}>{icon}</Text>
               )}
@@ -225,7 +178,6 @@ function PathNode({
               style={[
                 styles.pillText,
                 { color: theme.text },
-                !unlocked && { color: theme.textMuted },
                 done && { color: '#7A5C00' },
               ]}
               numberOfLines={2}
@@ -253,14 +205,6 @@ const styles = StyleSheet.create({
   nodeColumn: {
     alignItems: 'center',
     width: 170,
-  },
-  pulseRing: {
-    position: 'absolute',
-    top: -(NODE + 18 - NODE) / 2 - 9,
-    width: NODE + 18,
-    height: NODE + 18,
-    borderRadius: (NODE + 18) / 2,
-    borderWidth: 3,
   },
   capShadow: {
     width: NODE,

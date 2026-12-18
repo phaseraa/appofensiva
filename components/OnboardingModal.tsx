@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import LottieView from 'lottie-react-native';
 import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { Check, Flame, Trash2 } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
@@ -46,27 +47,38 @@ export function OnboardingModal() {
             entering={FadeIn.duration(300)}
             style={styles.introWrap}
           >
-            <Text style={[styles.introIcon, { color: theme.primary }]}>{slide.icon}</Text>
-            <Text style={[styles.introTitle, { color: theme.text }]}>{slide.title}</Text>
-            <Text style={[styles.introBody, { color: theme.textMuted }]}>
-              {slide.parts.map((p, i) => (
-                <Text key={i} style={p.hot ? { color: theme.primary, fontFamily: 'Inter-Bold' } : undefined}>
-                  {p.text}
-                </Text>
-              ))}
-            </Text>
-
-            <View style={styles.dots}>
-              {SLIDES.map((_, i) => (
-                <View
-                  key={i}
-                  style={[
-                    styles.dot,
-                    { backgroundColor: theme.border },
-                    i === step && { backgroundColor: theme.primary, width: 22 },
-                  ]}
+            <View style={styles.introCenter}>
+              {step === 0 ? (
+                <LottieView
+                  source={require('@/assets/animations/gatomaca.json')}
+                  autoPlay
+                  loop
+                  style={styles.introLottie}
                 />
-              ))}
+              ) : (
+                <Text style={[styles.introIcon, { color: theme.primary }]}>{slide.icon}</Text>
+              )}
+              <Text style={[styles.introTitle, { color: theme.text }]}>{slide.title}</Text>
+              <Text style={[styles.introBody, { color: theme.textMuted }]}>
+                {slide.parts.map((p, i) => (
+                  <Text key={i} style={p.hot ? { color: theme.primary, fontFamily: 'Inter-Bold' } : undefined}>
+                    {p.text}
+                  </Text>
+                ))}
+              </Text>
+
+              <View style={styles.dots}>
+                {SLIDES.map((_, i) => (
+                  <View
+                    key={i}
+                    style={[
+                      styles.dot,
+                      { backgroundColor: theme.border },
+                      i === step && { backgroundColor: theme.primary, width: 22 },
+                    ]}
+                  />
+                ))}
+              </View>
             </View>
 
             <View style={styles.footerBtns}>
@@ -171,6 +183,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 32,
     gap: 18,
+  },
+  introCenter: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 18,
+    width: '100%',
+  },
+  introLottie: {
+    width: 160,
+    height: 160,
   },
   introIcon: {
     fontSize: 72,
