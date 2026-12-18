@@ -30,7 +30,7 @@ interface HabitPathProps {
   theme: ThemeColors;
   isChestOpen: (key: string) => boolean;
   openChest: (key: string) => void;
-  toggleHabit: (id: string) => void;
+  requestComplete: (id: string) => void;
 }
 
 export function buildPathEntries(
@@ -62,7 +62,7 @@ export function HabitPath({
   theme,
   isChestOpen,
   openChest,
-  toggleHabit,
+  requestComplete,
 }: HabitPathProps) {
   // Índice do primeiro nó de meta ainda não concluído; anteriores estão liberados.
   const firstUndone = entries.findIndex(
@@ -105,7 +105,7 @@ export function HabitPath({
               unlocked={unlocked}
               offset={offset}
               theme={theme}
-              onPress={() => toggleHabit(entry.habit.id)}
+              onPress={() => !entry.done && requestComplete(entry.habit.id)}
             />
           </View>
         );

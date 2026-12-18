@@ -28,6 +28,7 @@ export interface AppData {
   profile: Profile;
   theme: ThemeMode;
   lastActiveDate: string | null;
+  onboarded: boolean;
 }
 
 export const HABIT_ICONS = [

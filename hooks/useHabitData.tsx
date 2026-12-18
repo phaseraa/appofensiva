@@ -27,6 +27,7 @@ const EMPTY_DATA: AppData = {
   profile: { name: 'Aventureiro', avatar: '🐱' },
   theme: 'light',
   lastActiveDate: null,
+  onboarded: false,
 };
 
 function normalize(raw: unknown): AppData {
@@ -45,6 +46,11 @@ function normalize(raw: unknown): AppData {
         : EMPTY_DATA.profile,
     theme: d.theme === 'dark' ? 'dark' : 'light',
     lastActiveDate: typeof d.lastActiveDate === 'string' ? d.lastActiveDate : null,
+    // Quem já usava o app (tem dados salvos) não precisa rever o onboarding.
+    onboarded:
+      typeof d.onboarded === 'boolean'
+        ? d.onboarded
+        : Array.isArray(d.habits) && d.habits.length > 0,
   };
 }
 
@@ -99,7 +105,8 @@ interface HabitContextValue {
   addHabit: (name: string, icon: string, color: string) => void;
   editHabit: (id: string, name: string, icon: string, color: string) => void;
   removeHabit: (id: string) => void;
-  toggleHabit: (id: string) => void;
+  completeHabit: (id: string) => void;
+  setOnboarded: () => void;
   buyFreeze: () => boolean;
   setProfile: (name: string, avatar: string) => void;
   setTheme: (theme: ThemeMode) => void;
@@ -254,36 +261,36 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     [commit]
   );
 
-  const toggleHabit = useCallback(
+  // Uma vez concluída, a tarefa fica travada no dia: nunca é desmarcada,
+  // então o XP só pode ser somado uma única vez por tarefa.
+  const completeHabit = useCallback(
     (id: string) => {
       commit((prev) => {
         const existing = prev.history.find((r) => r.date === today);
         const current: DayRecord = existing ?? { date: today, completedHabitIds: [] };
-        const has = current.completedHabitIds.includes(id);
-        const completedHabitIds = has
-          ? current.completedHabitIds.filter((hid) => hid !== id)
-          : [...current.completedHabitIds, id];
+        if (current.completedHabitIds.includes(id)) return prev;
+        const completedHabitIds = [...current.completedHabitIds, id];
         const history = [
           { date: today, completedHabitIds },
           ...prev.history.filter((r) => r.date !== today),
         ];
 
         const active = prev.habits;
-        const wasComplete =
-          active.length > 0 &&
-          active.every((h) => existing?.completedHabitIds.includes(h.id));
         const nowComplete =
           active.length > 0 && active.every((h) => completedHabitIds.includes(h.id));
 
-        let xp = prev.xp;
-        if (!has) xp += XP_PER_TASK;
-        if (!wasComplete && nowComplete) xp += XP_DAY_BONUS;
+        let xp = prev.xp + XP_PER_TASK;
+        if (nowComplete) xp += XP_DAY_BONUS;
 
         return { ...prev, history, xp };
       });
     },
     [commit, today]
   );
+
+  const setOnboarded = useCallback(() => {
+    commit((prev) => (prev.onboarded ? prev : { ...prev, onboarded: true }));
+  }, [commit]);
 
   const buyFreeze = useCallback(() => {
     let ok = false;
@@ -346,7 +353,8 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     addHabit,
     editHabit,
     removeHabit,
-    toggleHabit,
+    completeHabit,
+    setOnboarded,
     buyFreeze,
     setProfile,
     setTheme,

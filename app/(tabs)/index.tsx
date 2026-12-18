@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { Plus, Snowflake } from 'lucide-react-native';
@@ -7,7 +7,11 @@ import { AppHeader } from '@/components/AppHeader';
 import { SettingsModal } from '@/components/SettingsModal';
 import { HabitPath, buildPathEntries } from '@/components/HabitPath';
 import { CatMascot, type CatMood } from '@/components/CatMascot';
+import { ConfirmCompleteModal } from '@/components/ConfirmCompleteModal';
+import { CelebrationModal } from '@/components/CelebrationModal';
+import { OnboardingModal } from '@/components/OnboardingModal';
 import { XP_PER_TASK, XP_DAY_BONUS } from '@/lib/types';
+import type { Habit } from '@/lib/types';
 
 export default function HojeScreen() {
   const {
@@ -23,9 +27,29 @@ export default function HojeScreen() {
     todayRecord,
     isChestOpen,
     openChest,
-    toggleHabit,
+    completeHabit,
   } = useHabitData();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [pendingHabit, setPendingHabit] = useState<Habit | null>(null);
+  const [celebrate, setCelebrate] = useState(false);
+
+  // Quando o dia fecha (última tarefa confirmada), dispara a comemoração.
+  // Apenas transições durante a sessão comemoram: reabrir o app com o dia
+  // já completo não exibe o modal de novo.
+  const justCompletedRef = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (loading) return;
+    if (justCompletedRef.current === null) {
+      justCompletedRef.current = dayComplete;
+      return;
+    }
+    if (dayComplete && !justCompletedRef.current) {
+      justCompletedRef.current = true;
+      setCelebrate(true);
+    } else if (!dayComplete) {
+      justCompletedRef.current = false;
+    }
+  }, [loading, dayComplete]);
 
   const entries = useMemo(
     () =>
@@ -70,13 +94,38 @@ export default function HojeScreen() {
               theme={theme}
               isChestOpen={isChestOpen}
               openChest={openChest}
-              toggleHabit={toggleHabit}
+              requestComplete={(id) => {
+                const habit = activeHabits.find((h) => h.id === id);
+                if (habit) setPendingHabit(habit);
+              }}
             />
           </Animated.View>
         </>
       )}
 
       <SettingsModal visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
+
+      <ConfirmCompleteModal
+        visible={pendingHabit !== null}
+        habitName={pendingHabit?.name ?? ''}
+        theme={theme}
+        onConfirm={() => {
+          if (pendingHabit) completeHabit(pendingHabit.id);
+          setPendingHabit(null);
+        }}
+        onCancel={() => setPendingHabit(null)}
+      />
+
+      <CelebrationModal
+        visible={celebrate}
+        onClose={() => setCelebrate(false)}
+        theme={theme}
+        streak={streak}
+        xpGained={activeHabits.length * XP_PER_TASK + XP_DAY_BONUS}
+        taskCount={activeHabits.length}
+      />
+
+      <OnboardingModal />
     </View>
   );
 }
