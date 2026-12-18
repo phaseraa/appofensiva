@@ -5,7 +5,7 @@
 
 # Clove the Cat: Daily Streak
 
-**Rastreador de hábitos e metas diárias obrigatórias — offline-first, com mascote interativo e gamificação.**
+**Rastreador de hábitos e metas diárias obrigatórias - offline-first, com mascote interativo e gamificação.**
 
 [![Platform](https://img.shields.io/badge/Platform-Android%20(APK)-1CB0F6?style=for-the-badge)](#instalação-android-apk)
 [![Stack](https://img.shields.io/badge/Expo-React%20Native-1899D6?style=for-the-badge)](#stack--arquitetura)
