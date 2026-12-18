@@ -1,24 +1,61 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withSpring,
+} from 'react-native-reanimated';
 import { Settings, Flame, Zap, Star } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
 import { levelFromXp, levelProgressFromXp, XP_PER_LEVEL } from '@/lib/types';
 
+const FIRE_LIT = '#FF4B4B';
+const FIRE_OUT = '#9CA3AF';
+
 export function AppHeader({ onOpenSettings }: { onOpenSettings: () => void }) {
-  const { data, streak, streakGuaranteed, theme } = useHabitData();
+  const { data, streak, dayComplete, theme } = useHabitData();
   const level = levelFromXp(data.xp);
   const xpInLevel = levelProgressFromXp(data.xp);
+  const lit = dayComplete;
+
+  // Pulso rápido apenas no momento em que o fogo acende.
+  const scale = useSharedValue(1);
+  useEffect(() => {
+    if (lit) {
+      scale.value = withSequence(
+        withSpring(1.35, { damping: 9 }),
+        withRepeat(withSequence(withSpring(1.12), withSpring(1)), 3, false),
+        withSpring(1)
+      );
+    } else {
+      scale.value = withSpring(1);
+    }
+  }, [lit, scale]);
+
+  const fireStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
 
   return (
     <View style={[styles.header, { backgroundColor: theme.primary }]}>
       <View style={styles.statsRow}>
         <View style={styles.statBox}>
-          <Flame
-            size={22}
-            color={streak > 0 && streakGuaranteed ? theme.orange : theme.track}
-            fill={streak > 0 && streakGuaranteed ? theme.yellow : 'transparent'}
-          />
-          <Text style={[styles.statText, { color: streak > 0 && streakGuaranteed ? theme.yellow : theme.track }]}>
+          <Animated.View style={lit && fireStyle}>
+            <Flame
+              size={22}
+              color={lit ? FIRE_LIT : FIRE_OUT}
+              fill={lit ? theme.yellow : 'transparent'}
+              style={lit && styles.fireGlow}
+            />
+          </Animated.View>
+          <Text
+            style={[
+              styles.statText,
+              { color: lit ? '#FF9600' : FIRE_OUT },
+            ]}
+          >
             {streak}
           </Text>
         </View>
@@ -61,6 +98,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+  },
+  fireGlow: {
+    shadowColor: FIRE_LIT,
+    shadowOpacity: 0.7,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 6,
   },
   statText: {
     fontFamily: 'Inter-ExtraBold',

@@ -24,6 +24,7 @@
 - Tipografia: 7 fontes do Google Fonts instaladas e carregadas na inicialização via `useFonts` (Nunito como padrão; Playfair Display, Bitcount Grid Double, Roboto Condensed, Archivo Black, Poppins, Sevillana como alternativas).
 - Seletor de fonte em Configurações ("Estilo de Fonte"): cartões roláveis na horizontal exibindo o próprio nome na fonte; ativa com borda verde e rótulo "Selecionada".
 - Troca de fonte é global (Text e TextInput), em tempo real, sem recarregar; fontes de peso único usam seu único estilo em todos os casos.
+- Cabeçalho da tela Hoje: ícone de fogo da ofensiva reflete o estado do dia — cinza neutro (#9CA3AF, sem destaque) enquanto houver tarefas pendentes; vermelho vibrante (#FF4B4B) com preenchimento dourado, brilho suave ao redor e pulsação rápida ao acender (100% concluído), com o número da ofensiva destacado em laranja vivo (#FF9600).
 
 ## Decisions, constraints & rationale
 
@@ -32,6 +33,7 @@
 - Onboarding controlado por flag no AsyncStorage; usuários com metas salvas não o veem novamente.
 - Persistência local no dispositivo via AsyncStorage (sem backend conhecido).
 - Padrões aceitos: completar tarefa via callback (`requestComplete`) em vez de toggle direto; celebração via effect com guarda contra retrigger; Lottie decorativo com pointerEvents="none" e camadas por zIndex.
+- "Acender o fogo" do dia é sinalizado no cabeçalho com o mesmo critério da celebração (todas as tarefas confirmadas), reforçando o estado conquistado.
 - Preferência de fonte persistida no AsyncStorage (chave `@app_font_family`) e aplicada via contexto de tema/preferências no arranque (`_layout.tsx`/`App.tsx`).
 - Nota técnica: na versão atual do `expo-font`, as funções são exportadas diretamente (sem objeto `Font`).
 
