@@ -1,7 +1,7 @@
 <div align="center">
 
-<!-- Troque pelo caminho real do seu ícone/banner no repo, ex: assets/images/icon.png -->
-<img src="assets/images/icon.png" alt="Clove the Cat Logo" width="110" />
+
+<img src="./assets/images/icon.png" alt="Clove the Cat Logo" width="110" />
 
 # Clove the Cat: Daily Streak
 
