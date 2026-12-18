@@ -1,0 +1,89 @@
+export interface Habit {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+  createdAt: string;
+}
+
+export interface DayRecord {
+  date: string;
+  completedHabitIds: string[];
+}
+
+export interface Profile {
+  name: string;
+  avatar: string;
+}
+
+export type ThemeMode = 'light' | 'dark';
+
+export interface AppData {
+  habits: Habit[];
+  history: DayRecord[];
+  frozenDates: string[];
+  xp: number;
+  freezes: number;
+  openedChests: string[];
+  profile: Profile;
+  theme: ThemeMode;
+  lastActiveDate: string | null;
+}
+
+export const HABIT_ICONS = [
+  '💧',
+  '🏋️',
+  '📚',
+  '🧘',
+  '🥗',
+  '😴',
+  '🚶',
+  '✍️',
+  '🎸',
+  '🦷',
+  '💊',
+  '🌞',
+  '💻',
+  '🏠',
+  '🎨',
+  '🏃',
+] as const;
+
+export const HABIT_COLORS = [
+  '#58CC02',
+  '#1CB0F6',
+  '#FF9600',
+  '#CE82FF',
+  '#FF4B4B',
+  '#00CD9C',
+] as const;
+
+export const AVATAR_OPTIONS = [
+  '🐱',
+  '🐶',
+  '🦊',
+  '🐼',
+  '🐸',
+  '🦉',
+  '🐙',
+  '🦄',
+  '🐣',
+  '🐢',
+  '🦋',
+  '🐝',
+] as const;
+
+export const XP_PER_TASK = 10;
+export const XP_DAY_BONUS = 20;
+export const XP_PER_CHEST = 25;
+export const FREEZE_COST = 50;
+export const MAX_FREEZES = 2;
+export const XP_PER_LEVEL = 100;
+
+export function levelFromXp(xp: number): number {
+  return Math.floor(xp / XP_PER_LEVEL) + 1;
+}
+
+export function levelProgressFromXp(xp: number): number {
+  return xp % XP_PER_LEVEL;
+}
