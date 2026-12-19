@@ -74,7 +74,7 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
   const [message, setMessage] = useState(() => MESSAGES.idle[0]);
   const rotateMessage = useCallback(() => {
     setMessage((current) => {
-      const extra = cloveMood ? CLOVE_MESSAGES[cloveMood] : [];
+      const extra = (cloveMood && CLOVE_MESSAGES[cloveMood]) || [];
       const base = MESSAGES[mood];
       const list = [...extra, ...base];
       const options = list.filter((m) => m !== current);
@@ -85,7 +85,7 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
 
   // Ao mudar humor/mood, volta a uma frase condizente.
   useEffect(() => {
-    const extra = cloveMood ? CLOVE_MESSAGES[cloveMood] : [];
+    const extra = (cloveMood && CLOVE_MESSAGES[cloveMood]) || [];
     const list = [...extra, ...MESSAGES[mood]];
     setMessage((current) => (list.includes(current) ? current : list[0]));
   }, [mood, cloveMood]);

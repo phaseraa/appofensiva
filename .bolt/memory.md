@@ -2,7 +2,7 @@
 
 ## Product intent & audience
 
-- App de hábitos/tarefas diárias estilo "streak" (ofensiva) em Expo/React Native, com foco em motivação diária.
+- App de hábitos/tarefas diárias estilo "streak" (ofensiva) em Expo/React Native, foco em motivação diária.
 - Domínio: tarefas/metas diárias, XP por tarefa, ofensiva (streak) de dias completados, progresso percentual do dia.
 - Usuário exige edições cirúrgicas: nunca recriar o projeto; alterar só o necessário preservando código existente; listar explicitamente o que NÃO pode ser tocado (layout, cores, fontes, Lottie, AsyncStorage, travas de XP, som, EAS Build).
 
@@ -19,14 +19,14 @@
 - Celebração dispara apenas no fechamento do dia na sessão (guarda contra retrigger).
 - Lottie em `assets/animations/`: `gatofundo.json` (fundo da tela Hoje, LottieView absoluto, zIndex 0, opacity ~0.30, pointerEvents="none"); `gatoatemais.json` (gatinho acenando no modal de comemoração).
 - Fontes Google via `useFonts` (Nunito padrão; Playfair Display, Roboto Condensed, Archivo Black, Poppins, Sevillana). Seletor de fonte na aba Aparência (carrossel, troca global em tempo real). Bitcount Grid Double removida; fallback para Nunito via AsyncStorage.
-- Cabeçalho Hoje: flutuante com sombra, fogo cinza (#9CA3AF) com pendentes; vermelho (#FF4B4B) com dourado/pulsação ao completar; ofensiva em #FF9600. Cabeçalho tem zIndex 10 / elevation 6 — elementos abaixo não devem sobrepor.
-- Mascote/balão de fala na tela Hoje: arraste livre em 2D (X e Y) via gesture; balão e gatinho no mesmo container animado (shared values), sem re-render durante o drag; feedback de "segurado" leve (contorno laranja). Limites: minY abaixo do cabeçalho, maxY acima da trilha/barra inferior, laterais dentro da tela (~150px reservados ao balão); evitar `marginTop` negativo e pais com `overflow: 'hidden'`.
-- Balão de fala com múltiplas frases motivacionais curtas por "humor" do gatinho (animado / preocupado com ofensiva / dia fechado); cada arraste troca para frase diferente da atual; mudança de humor ajusta as frases.
+- Cabeçalho Hoje: flutuante com sombra, fogo cinza (#9CA3AF) com pendentes; vermelho (#FF4B4B) com dourado/pulsação ao completar; ofensiva em #FF9600. Cabeçalho tem zIndex 10 / elevation 6.
+- Mascote "Clove" com balão de fala na tela Hoje: arraste livre 2D via gesture; balão e gatinho no mesmo container animado (shared values), sem re-render no drag; feedback de "segurado" (contorno laranja). Limites: minY abaixo do cabeçalho, maxY acima da trilha/barra inferior, laterais dentro da tela (~150px reservados ao balão); evitar `marginTop` negativo e pais com `overflow: 'hidden'`.
+- Balão de fala: frases motivacionais curtas por "humor" da Clove (animada / preocupada com ofensiva / dia fechado) + falas extras por humor (ex.: brava/furiosa). Cada arraste troca para frase diferente da atual. **Importante: nem todo humor tem falas extras — sempre usar fallback (frases normais) quando a tabela de extras não tiver entrada para o humor atual; spreads/listas podem ser `undefined`.**
 - Navegação inferior minimalista: abas "Hoje" e "Calendário"; metas geridas em Configurações (Perfil, Aparência, Lembretes, Metas com "+" flutuante).
-- Perfil em 2 estados: visualização bloqueada ("Editar Perfil") vs. edição (campos liberados, foto com câmera, "Salvar Perfil").
+- Perfil em 2 estados: visualização bloqueada vs. edição (campos liberados, foto com câmera, "Salvar Perfil").
 - Indicador de scroll flutuante nas Configurações (ChevronDown pulsante via onScroll).
 - Seletor de wallpaper (Aparência): carrossel de miniaturas — Padrão, gradientes locais (`assets/images/backgrounds/`) e Galeria (expo-image-picker, quality 0.7). Aplicado só na tela Hoje via `<ImageBackground>` com véu semitransparente.
-- Vinheta do wallpaper (expo-linear-gradient, pointerEvents="none"): preto rgba 0.55→0.15→transparent no topo, inverso na base, igual para tema claro/escuro.
+- Vinheta do wallpaper (expo-linear-gradient, pointerEvents="none"): preto rgba 0.55→0.15→transparent no topo, inverso na base, igual para claro/escuro.
 - Slider "Escurecer o plano de fundo" na Aparência: intensidade em tempo real, persistida, com clamping.
 
 ## Decisions, constraints & rationale
@@ -39,6 +39,7 @@
 - Vinheta usa exclusivamente preto translúcido (não cor do tema).
 - Nota técnica: `expo-font` atual exporta funções diretamente (sem objeto `Font`).
 - **Som de vitória**: `utils/playWinSound.ts` via `expo-av`, com `try/catch`, guarda anti-duplicação e `unloadAsync`. Disparado uma vez ao abrir modal de comemoração; `stopWinSound()` ao fechar/desmontar. Áudio em `assets/sounds/win.mp3`; não alterar sem pedido explícito.
+- Bugs corrigidos: erro de preview causado por acesso a lista de falas extras inexistente para humor "animada" (spread de `undefined`); resolução = fallback para frases normais. Ao adicionar humores, garantir entrada ou fallback em todas as tabelas de falas.
 
 ## Open questions & assumptions
 
