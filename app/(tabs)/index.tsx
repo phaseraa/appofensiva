@@ -36,6 +36,7 @@ export default function HojeScreen() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pendingHabit, setPendingHabit] = useState<Habit | null>(null);
   const [celebrate, setCelebrate] = useState(false);
+  const [pathHeight, setPathHeight] = useState(0);
   const { wallpaper, scrimIntensity } = useWallpaper();
   const themeBackground = isDark ? '#131F24' : '#FFFFFF';
 
@@ -146,8 +147,8 @@ export default function HojeScreen() {
                 }}
               />
             </Animated.View>
-            <View pointerEvents="box-none" style={styles.mascotOverlay}>
-              <CatMascot mood={catMood} theme={theme} />
+            <View pointerEvents="box-none" style={styles.mascotOverlay} onLayout={(e) => setPathHeight(e.nativeEvent.layout.height)}>
+              <CatMascot mood={catMood} theme={theme} containerHeight={pathHeight} />
             </View>
           </View>
         )}

@@ -1,5 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, type GestureResponderEvent } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  useWindowDimensions,
+  type GestureResponderEvent,
+} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Animated, { useSharedValue, withRepeat, withSpring, withSequence, withTiming } from 'react-native-reanimated';
 import LottieView from 'lottie-react-native';
 import { useAudioPlayer } from 'expo-audio';
@@ -15,16 +23,27 @@ const MESSAGES: Record<CatMood, string[]> = {
 };
 
 const LONG_PRESS_MS = 350;
+const POSITION_KEY = '@catmascot_position_v1';
+
+// Altura ocupada pelo balão + gato (referência para os limites verticais).
+const WRAP_HEIGHT = 170;
+// O overlay do mascote fica a 150px do topo da área útil; subir mais que
+// isso aproximaria o balão do cabeçalho.
+const OVERLAY_TOP = 150;
+const MIN_DRAG_Y = -110;
 
 interface CatMascotProps {
   mood: CatMood;
   theme: ThemeColors;
+  /** Altura da área útil (trilha) onde o mascote se move, medida no layout. */
+  containerHeight: number;
 }
 
-export function CatMascot({ mood, theme }: CatMascotProps) {
+export function CatMascot({ mood, theme, containerHeight }: CatMascotProps) {
   const breathe = useSharedValue(1);
   const shakeX = useSharedValue(0);
   const dragX = useSharedValue(0);
+  const dragY = useSharedValue(0);
   const heldScale = useSharedValue(1);
   const player = useAudioPlayer(meowSound);
   const playerRef = useRef(player);
@@ -32,6 +51,8 @@ export function CatMascot({ mood, theme }: CatMascotProps) {
   const [held, setHeld] = useState(false);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dragGestureRef = useRef(false);
+  const dragStartRef = useRef({ pageX: 0, pageY: 0, x: 0, y: 0 });
+  const { width: windowWidth } = useWindowDimensions();
 
   useEffect(() => {
     breathe.value = withRepeat(
@@ -45,6 +66,54 @@ export function CatMascot({ mood, theme }: CatMascotProps) {
     const list = MESSAGES[mood];
     return list[Math.floor(Date.now() / 60000) % list.length];
   }, [mood]);
+
+  const clampBounds = useCallback((): { maxX: number; minY: number; maxY: number } => {
+    const maxX = Math.max(0, windowWidth / 2 - 85);
+    const minY = MIN_DRAG_Y;
+    const maxY = Math.max(minY, containerHeight - OVERLAY_TOP - WRAP_HEIGHT);
+    return { maxX, minY, maxY };
+  }, [windowWidth, containerHeight]);
+
+  const clampDrag = useCallback(
+    (x: number, y: number): { x: number; y: number } => {
+      const { maxX, minY, maxY } = clampBounds();
+      return {
+        x: Math.max(-maxX, Math.min(maxX, x)),
+        y: Math.max(minY, Math.min(maxY, y)),
+      };
+    },
+    [clampBounds]
+  );
+
+  // Restaura a posição salva e re-aplica os limites se a tela mudar.
+  useEffect(() => {
+    let cancelled = false;
+    AsyncStorage.getItem(POSITION_KEY)
+      .then((raw) => {
+        if (cancelled || !raw) return;
+        const parsed = JSON.parse(raw) as { x?: unknown; y?: unknown };
+        if (typeof parsed?.x !== 'number' || typeof parsed?.y !== 'number') return;
+        const safe = clampDrag(parsed.x, parsed.y);
+        dragX.value = safe.x;
+        dragY.value = safe.y;
+      })
+      .catch(() => {
+        // posição salva inválida: mantém o padrão centralizado
+      });
+    return () => {
+      cancelled = true;
+    };
+    // Re-clampa também quando os limites mudam (rotação/resize).
+  }, [clampDrag, dragX, dragY]);
+
+  const persistPosition = useCallback(
+    (x: number, y: number) => {
+      AsyncStorage.setItem(POSITION_KEY, JSON.stringify({ x, y })).catch(() => {
+        // falha ao salvar: o mascote apenas volta ao centro no próximo app
+      });
+    },
+    []
+  );
 
   const playMeow = () => {
     try {
@@ -69,17 +138,27 @@ export function CatMascot({ mood, theme }: CatMascotProps) {
     );
   };
 
-  const handleLongPress = () => {
+  const handleLongPress = (e: GestureResponderEvent) => {
     dragGestureRef.current = true;
+    dragStartRef.current = {
+      pageX: e.nativeEvent.pageX,
+      pageY: e.nativeEvent.pageY,
+      x: dragX.value,
+      y: dragY.value,
+    };
     setHeld(true);
     heldScale.value = withSpring(1.08, { damping: 14, stiffness: 200 });
   };
 
   const handleMove = (e: GestureResponderEvent) => {
-    if (!held) return;
-    const maxShift = 130;
-    const next = Math.max(-maxShift, Math.min(maxShift, e.nativeEvent.locationX - 75));
-    dragX.value = withSpring(next, { damping: 20, stiffness: 220 });
+    if (!dragGestureRef.current) return;
+    const start = dragStartRef.current;
+    const next = clampDrag(
+      start.x + (e.nativeEvent.pageX - start.pageX),
+      start.y + (e.nativeEvent.pageY - start.pageY)
+    );
+    dragX.value = next.x;
+    dragY.value = next.y;
   };
 
   const handleRelease = () => {
@@ -90,13 +169,16 @@ export function CatMascot({ mood, theme }: CatMascotProps) {
     if (!held) return;
     setHeld(false);
     heldScale.value = withSpring(1, { damping: 14, stiffness: 200 });
+    if (dragGestureRef.current) {
+      persistPosition(dragX.value, dragY.value);
+    }
   };
 
   return (
     <View pointerEvents="box-none" style={styles.wrap}>
       <Animated.View
         pointerEvents="box-none"
-        style={[styles.bubbleWrap, { transform: [{ translateX: dragX }] }]}
+        style={[styles.bubbleWrap, { transform: [{ translateX: dragX }, { translateY: dragY }] }]}
       >
         <View style={[styles.bubble, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <Text style={[styles.bubbleText, { color: theme.text }]}>{message}</Text>
@@ -117,6 +199,7 @@ export function CatMascot({ mood, theme }: CatMascotProps) {
           {
             transform: [
               { translateX: dragX },
+              { translateY: dragY },
               { scale: breathe.value },
             ],
           },
