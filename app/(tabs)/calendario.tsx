@@ -22,9 +22,9 @@ interface Cell {
 }
 
 const MOOD_CELL_COLORS: Record<CloveMood, string> = {
-  animated: '#FF9600',
+  animated: '#FF6B4A',
   neutral: '#1CB0F6',
-  angry: '#FF4B4B',
+  angry: '#FF3B30',
   furious: '#991B1B',
 };
 
@@ -36,9 +36,9 @@ const CLOVE_TOP_TALK: Record<CloveMood, string> = {
 };
 
 const MOOD_DOT_STYLES: Record<CloveMood, string> = {
-  animated: '#FF9600',
+  animated: '#FF6B4A',
   neutral: '#1CB0F6',
-  angry: '#FF4B4B',
+  angry: '#FF3B30',
   furious: '#991B1B',
 };
 
@@ -191,7 +191,7 @@ export default function CalendarioScreen() {
                     ]}
                   >
                     {cell.complete ? (
-                      <Flame size={20} color={theme.onPrimary} fill={theme.onPrimary} />
+                      <Flame size={20} color="#FFFFFF" fill="#FFFFFF" />
                     ) : cell.frozen && !moodColor ? (
                       <Snowflake size={18} color={theme.blue} />
                     ) : (
@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   titleWrap: {
-    paddingHorizontal: 16,
+    alignItems: 'center',
     marginTop: 56,
     marginBottom: 4,
   },

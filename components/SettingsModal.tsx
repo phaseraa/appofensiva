@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Camera, ChevronDown, ChevronUp, FlaskConical, Pencil, Plus, Snowflake, Trash2 } from 'lucide-react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Image } from 'react-native';
+import { Camera, ChevronDown, ChevronUp, FlaskConical, Pencil, Plus, Snowflake, Trash2, AlertTriangle } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import Slider from '@react-native-community/slider';
 import { useHabitData } from '@/hooks/useHabitData';
-import { useFontPreference, FONT_OPTIONS } from '@/hooks/useFontPreference';
 import { useWallpaper, WALLPAPER_OPTIONS } from '@/hooks/useWallpaperPreference';
 import { POTION_COST, POTION_DURATION_MS, FREEZE_COST, MAX_FREEZES, HABIT_COLORS, HABIT_ICONS, type Habit } from '@/lib/types';
 
@@ -29,8 +28,9 @@ const TABS: { id: SettingsTab; label: string }[] = [
 ];
 
 export function SettingsModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const { theme } = useHabitData();
+  const { theme, resetAllData } = useHabitData();
   const [tab, setTab] = useState<SettingsTab>('perfil');
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
 
   useEffect(() => {
     if (visible) setTab('perfil');
@@ -74,8 +74,58 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
           {tab === 'aparencia' && <AparenciaTab />}
           {tab === 'metas' && <MetasTab />}
           {tab === 'loja' && <LojaTab />}
+
+          <View style={[styles.dangerZone, { borderColor: theme.red }]}
+          >
+            <View style={styles.dangerHeader}>
+              <AlertTriangle size={16} color={theme.red} />
+              <Text style={[styles.dangerTitle, { color: theme.red }]}>Zona de Perigo</Text>
+            </View>
+            <Text style={[styles.dangerHint, { color: theme.textMuted }]}>
+            Ações irreversíveis. Leia com atenção antes de confirmar.
+            </Text>
+            <Pressable
+              style={[styles.dangerButton, { borderColor: theme.red }]}
+              onPress={() => setResetConfirmOpen(true)}
+            >
+              <Text style={[styles.dangerButtonText, { color: theme.red }]}>Resetar app e dados</Text>
+            </Pressable>
+          </View>
         </Pressable>
       </Pressable>
+
+      <Modal visible={resetConfirmOpen} transparent animationType="fade">
+        <Pressable
+          style={[styles.modalBackdrop, { backgroundColor: theme.overlay }]}
+          onPress={() => setResetConfirmOpen(false)}
+        >
+          <Pressable style={[styles.modalCard, { backgroundColor: theme.card }]} onPress={() => {}}>
+            <Text style={[styles.modalTitle, { color: theme.red }]}>Resetar app e dados?</Text>
+            <Text style={[styles.deleteWarning, { color: theme.textMuted }]}>
+              Essa ação apaga PERMANENTEMENTE sua conta, metas, XP, ofensiva, histórico e
+              todas as alterações. Depois de confirmar, não há como recuperar nada.
+            </Text>
+            <View style={styles.modalActions}>
+              <Pressable
+                style={[styles.button, { backgroundColor: theme.cardAlt }]}
+                onPress={() => setResetConfirmOpen(false)}
+              >
+                <Text style={[styles.buttonSecondaryText, { color: theme.textMuted }]}>Cancelar</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.button, styles.button3d, { backgroundColor: theme.red, borderBottomColor: theme.red }]}
+                onPress={() => {
+                  setResetConfirmOpen(false);
+                  onClose();
+                  resetAllData();
+                }}
+              >
+                <Text style={[styles.buttonPrimaryText, { color: '#FFFFFF' }]}>Apagar tudo</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </Modal>
   );
 }
@@ -256,7 +306,6 @@ function PerfilTab() {
 
 function AparenciaTab() {
   const { setTheme, theme, isDark } = useHabitData();
-  const { fontFamily, setFontFamily } = useFontPreference();
   const { wallpaper, setWallpaper, setGalleryWallpaper, scrimIntensity, setScrimIntensity } = useWallpaper();
 
   const pickWallpaper = async () => {
@@ -354,29 +403,6 @@ function AparenciaTab() {
           <Text style={[styles.themeButtonText, { color: theme.text }]}>Escuro</Text>
         </Pressable>
       </View>
-
-      <Text style={[styles.section, { color: theme.textMuted }]}>Estilo de Fonte</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.fontRow}>
-        {FONT_OPTIONS.map((option) => {
-          const selected = fontFamily === option.id;
-          return (
-            <Pressable
-              key={option.id}
-              style={[
-                styles.fontCard,
-                { backgroundColor: theme.cardAlt, borderColor: theme.border },
-                selected && { borderColor: theme.primary, borderWidth: 3 },
-              ]}
-              onPress={() => setFontFamily(option.id)}
-            >
-              <Text style={[styles.fontPreview, { fontFamily: option.previewFamily, color: theme.text }]}>
-                {option.label}
-              </Text>
-              {selected && <Text style={[styles.fontSelected, { color: theme.primary }]}>Selecionada</Text>}
-            </Pressable>
-          );
-        })}
-      </ScrollView>
     </SettingsScroll>
   );
 }
@@ -784,8 +810,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   themeButtonText: { fontFamily: 'Inter-Bold', fontSize: 15 },
-  fontRow: { flexDirection: 'row', gap: 10, paddingRight: 16 },
-  wallpaperRow: { flexDirection: 'row', gap: 10, paddingRight: 16, alignItems: 'center' },
   wallpaperThumb: {
     width: 112,
     height: 168,
@@ -795,6 +819,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  wallpaperRow: { flexDirection: 'row', gap: 10, paddingRight: 16, alignItems: 'center' },
   wallpaperPadrao: { backgroundColor: '#8899AA33', gap: 6 },
   wallpaperPadraoText: {
     fontFamily: 'Inter-Bold',
@@ -824,16 +849,6 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 36,
   },
-  fontCard: {
-    width: 170,
-    borderRadius: 14,
-    borderWidth: 2,
-    padding: 14,
-    gap: 6,
-    justifyContent: 'center',
-  },
-  fontPreview: { fontSize: 19, lineHeight: 26 },
-  fontSelected: { fontFamily: 'Inter-Bold', fontSize: 11 },
   freezeCard: { borderRadius: 16, padding: 14, gap: 4 },
   freezeInfo: { fontFamily: 'Inter-Bold', fontSize: 14 },
   freezeHint: {
@@ -970,6 +985,41 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 14,
     alignItems: 'center',
+  },
+  dangerZone: {
+    marginTop: 18,
+    marginHorizontal: 20,
+    marginBottom: 24,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    padding: 14,
+    gap: 6,
+  },
+  dangerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  dangerTitle: {
+    fontFamily: 'Inter-ExtraBold',
+    fontSize: 14,
+  },
+  dangerHint: {
+    fontFamily: 'Inter-Regular',
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  dangerButton: {
+    borderRadius: 12,
+    borderWidth: 2,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  dangerButtonText: {
+    fontFamily: 'Inter-Bold',
+    fontSize: 14,
   },
   buttonPrimaryText: { fontFamily: 'Inter-Bold', fontSize: 16 },
   buttonSecondaryText: { fontFamily: 'Inter-Bold', fontSize: 16 },

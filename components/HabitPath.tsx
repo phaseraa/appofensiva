@@ -51,18 +51,11 @@ export function buildPathEntries(
   dayComplete: boolean
 ): PathEntry[] {
   const entries: PathEntry[] = [];
-  let sinceChest = 0;
-  let chestIndex = 0;
   for (const habit of habits) {
     entries.push({ type: 'habit', habit, done: completedIds.includes(habit.id) });
-    sinceChest += 1;
-    // Baú a cada 3 metas (e um extra no fim do caminho quando o dia fecha).
-    if (sinceChest === 3 && chestIndex < 2) {
-      entries.push({ type: 'chest', chestKey: `bloco-${chestIndex}` });
-      chestIndex += 1;
-      sinceChest = 0;
-    }
   }
+  // Presente diário único: fica no fim da trilha e só existe quando o dia
+  // fecha (100% das metas concluídas).
   if (dayComplete) {
     entries.push({ type: 'chest', chestKey: 'final' });
   }
@@ -277,7 +270,7 @@ function PathNode({
     transform: [{ translateX: press.value * -5 }, { translateY: press.value * 6 }],
   }));
 
-  const face = done ? theme.yellow : '#A8F2E7';
+  const face = done ? '#FFC800' : '#A8F2E7';
   const edge = done ? '#C98A00' : '#69C9BB';
 
   return (
@@ -308,7 +301,7 @@ function PathNode({
             style={[
               styles.pill,
               { backgroundColor: theme.card, borderColor: theme.border },
-              done && { backgroundColor: theme.yellow, borderColor: '#E5A400' },
+              done && { backgroundColor: '#FFC800', borderColor: '#E5A400' },
             ]}
           >
             <Text

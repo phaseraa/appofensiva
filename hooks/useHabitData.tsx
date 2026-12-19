@@ -129,6 +129,7 @@ interface HabitContextValue {
   setTheme: (theme: ThemeMode) => void;
   isChestOpen: (key: string) => boolean;
   openChest: (key: string) => void;
+  resetAllData: () => void;
   cloveMood: CloveMood;
   moodStats: { animatedStreak: number; bestStreak: number; recent: { date: string; mood: CloveMood | null }[] };
 }
@@ -145,6 +146,9 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData>(EMPTY_DATA);
   const [loading, setLoading] = useState(true);
   const [today, setToday] = useState(() => todayKey());
+  // Após um reset completo, ignora a próxima execução das rotinas de virada
+  // (evita que o estado zerado dispare regras de dia perdido / onboarding).
+  const justResetRef = useRef(false);
 
   useEffect(() => {
     (async () => {
@@ -194,6 +198,7 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
   const previousDayHandledRef = useRef<string | null>(null);
   useEffect(() => {
     if (loading) return;
+    if (justResetRef.current) return;
     if (previousDayHandledRef.current === today) return;
     previousDayHandledRef.current = today;
 
@@ -408,6 +413,19 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     [data.openedChests]
   );
 
+  const resetAllData = useCallback(() => {
+    (async () => {
+      try {
+        await AsyncStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // falha ao limpar: segue com estado zerado em memória
+      }
+      justResetRef.current = true;
+      previousDayHandledRef.current = null;
+      setData({ ...EMPTY_DATA, onboarded: false });
+    })();
+  }, []);
+
   const openChest = useCallback(
     (key: string) => {
       commit((prev) => {
@@ -471,6 +489,7 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     setTheme,
     isChestOpen,
     openChest,
+    resetAllData,
     cloveMood,
     moodStats,
   };
