@@ -20,6 +20,8 @@ export interface Profile {
 
 export type ThemeMode = 'light' | 'dark';
 
+export type CloveMood = 'animated' | 'neutral' | 'angry' | 'furious';
+
 export interface AppData {
   habits: Habit[];
   history: DayRecord[];
@@ -33,6 +35,7 @@ export interface AppData {
   theme: ThemeMode;
   lastActiveDate: string | null;
   onboarded: boolean;
+  moodHistory: Record<string, CloveMood>;
 }
 
 export const HABIT_ICONS = [

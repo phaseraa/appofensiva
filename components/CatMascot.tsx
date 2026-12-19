@@ -22,6 +22,13 @@ const MESSAGES: Record<CatMood, string[]> = {
   celebrating: ['MIÁU! Perfeito!', 'Dia fechado!', 'Você é demais!', 'Ofensiva garantida!'],
 };
 
+// Falas extra por humor da Clove: quanto mais brava, mais cobrança.
+const CLOVE_MESSAGES: Record<string, string[]> = {
+  neutral: ['Tô de olho...', 'Dia ainda em aberto, hein?', 'Bora fechar o dia!'],
+  angry: ['Tô brava, viu?', 'Ontem você me deixou na mão...', 'Sem desculpas hoje!'],
+  furious: ['GRRR! FURIOSA!', 'Minha ofensiva... TUDO POR CAUSA DE VOCÊ!', 'Só voltando com OFENSIVA!'],
+};
+
 const LONG_PRESS_MS = 350;
 const POSITION_KEY = '@catmascot_position_v1';
 
@@ -37,9 +44,11 @@ interface CatMascotProps {
   theme: ThemeColors;
   /** Altura da área útil (trilha) onde o mascote se move, medida no layout. */
   containerHeight: number;
+  /** Humor atual da Clove, para cobrar mais quando brava/furiosa. */
+  cloveMood?: 'animated' | 'neutral' | 'angry' | 'furious';
 }
 
-export function CatMascot({ mood, theme, containerHeight }: CatMascotProps) {
+export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascotProps) {
   const breathe = useSharedValue(1);
   const shakeX = useSharedValue(0);
   const dragX = useSharedValue(0);
@@ -65,18 +74,21 @@ export function CatMascot({ mood, theme, containerHeight }: CatMascotProps) {
   const [message, setMessage] = useState(() => MESSAGES.idle[0]);
   const rotateMessage = useCallback(() => {
     setMessage((current) => {
-      const list = MESSAGES[mood];
+      const extra = cloveMood ? CLOVE_MESSAGES[cloveMood] : [];
+      const base = MESSAGES[mood];
+      const list = [...extra, ...base];
       const options = list.filter((m) => m !== current);
       const pick = options[Math.floor(Math.random() * options.length)] ?? list[0];
       return pick;
     });
-  }, [mood]);
+  }, [mood, cloveMood]);
 
-  // Ao mudar o humor, volta a uma frase condizente.
+  // Ao mudar humor/mood, volta a uma frase condizente.
   useEffect(() => {
-    const list = MESSAGES[mood];
+    const extra = cloveMood ? CLOVE_MESSAGES[cloveMood] : [];
+    const list = [...extra, ...MESSAGES[mood]];
     setMessage((current) => (list.includes(current) ? current : list[0]));
-  }, [mood]);
+  }, [mood, cloveMood]);
 
   const clampBounds = useCallback((): { maxX: number; minY: number; maxY: number } => {
     const maxX = Math.max(0, windowWidth / 2 - 85);

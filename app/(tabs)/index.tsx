@@ -3,9 +3,11 @@ import { Image, ImageBackground, Platform, Pressable, StyleSheet, Text, View } f
 import { LinearGradient } from 'expo-linear-gradient';
 import LottieView from 'lottie-react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import { useRouter } from 'expo-router';
 import { Plus, Snowflake } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
 import { AppHeader } from '@/components/AppHeader';
+import { CloveMoodBadge } from '@/components/CloveMoodBadge';
 import { SettingsModal } from '@/components/SettingsModal';
 import { HabitPath, buildPathEntries } from '@/components/HabitPath';
 import { CatMascot, type CatMood } from '@/components/CatMascot';
@@ -32,8 +34,10 @@ export default function HojeScreen() {
     openChest,
     completeHabit,
     isDark,
+    cloveMood,
   } = useHabitData();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const router = useRouter();
   const [pendingHabit, setPendingHabit] = useState<Habit | null>(null);
   const [celebrate, setCelebrate] = useState(false);
   const [pathHeight, setPathHeight] = useState(0);
@@ -70,9 +74,11 @@ export default function HojeScreen() {
 
   const catMood: CatMood = dayComplete
     ? 'celebrating'
-    : streak > 0 && !streakGuaranteed
+    : cloveMood === 'angry' || cloveMood === 'furious'
       ? 'worried'
-      : 'idle';
+      : streak > 0 && !streakGuaranteed
+        ? 'worried'
+        : 'idle';
 
   const background = (
     <View pointerEvents="none" style={styles.wallpaperBackground}>
@@ -130,6 +136,7 @@ export default function HojeScreen() {
       {background}
       <View style={styles.contentLayer}>
         <AppHeader onOpenSettings={() => setSettingsOpen(true)} />
+        <CloveMoodBadge onPress={() => router.navigate('/(tabs)/calendario')} />
 
         {loading ? null : activeHabits.length === 0 ? (
           <EmptyState theme={theme} />
@@ -148,7 +155,7 @@ export default function HojeScreen() {
               />
             </Animated.View>
             <View pointerEvents="box-none" style={styles.mascotOverlay} onLayout={(e) => setPathHeight(e.nativeEvent.layout.height)}>
-              <CatMascot mood={catMood} theme={theme} containerHeight={pathHeight} />
+              <CatMascot mood={catMood} theme={theme} containerHeight={pathHeight} cloveMood={cloveMood} />
             </View>
           </View>
         )}

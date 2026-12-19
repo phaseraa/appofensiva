@@ -10,9 +10,10 @@ import {
 } from 'react';
 import { AppState, StatusBar } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { AppData, DayRecord, Habit, ThemeMode } from '@/lib/types';
+import type { AppData, CloveMood, DayRecord, Habit, ThemeMode } from '@/lib/types';
 import { XP_DAY_BONUS, XP_PER_TASK, POTION_COST, POTION_DURATION_MS } from '@/lib/types';
 import { addDays, dayDiff, todayKey } from '@/lib/date';
+import { moodForClosedDay, streakBeforeDate, currentCloveMood, computeMoodStats } from '@/lib/clove';
 import { darkColors, lightColors, type ThemeColors } from '@/lib/theme';
 
 const STORAGE_KEY = '@rastreador-habitos:v2';
@@ -30,6 +31,7 @@ const EMPTY_DATA: AppData = {
   theme: 'light',
   lastActiveDate: null,
   onboarded: false,
+  moodHistory: {},
 };
 
 function normalize(raw: unknown): AppData {
@@ -60,6 +62,7 @@ function normalize(raw: unknown): AppData {
       typeof d.onboarded === 'boolean'
         ? d.onboarded
         : Array.isArray(d.habits) && d.habits.length > 0,
+    moodHistory: d.moodHistory && typeof d.moodHistory === 'object' ? d.moodHistory : {},
   };
 }
 
@@ -126,6 +129,8 @@ interface HabitContextValue {
   setTheme: (theme: ThemeMode) => void;
   isChestOpen: (key: string) => boolean;
   openChest: (key: string) => void;
+  cloveMood: CloveMood;
+  moodStats: { animatedStreak: number; bestStreak: number; recent: { date: string; mood: CloveMood | null }[] };
 }
 
 const HabitDataContext = createContext<HabitContextValue | null>(null);
@@ -199,8 +204,10 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
         const record = prev.history.find((r) => r.date === missed);
         const wasComplete =
           !!record && prev.habits.length > 0 && prev.habits.every((h) => record.completedHabitIds.includes(h.id));
+        let consumedFreeze = false;
         if (!wasComplete && !prev.frozenDates.includes(missed)) {
           if (prev.freezes > 0) {
+            consumedFreeze = true;
             next = {
               ...prev,
               freezes: prev.freezes - 1,
@@ -208,6 +215,15 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
             };
           }
           // Sem bloqueio: a ofensiva simplesmente zera (ela é calculada do histórico).
+        }
+        // Humor da Clove no dia que ficou em aberto (histórico diário).
+        if (!next.moodHistory[missed] || wasComplete) {
+          const mood = moodForClosedDay({
+            wasComplete,
+            wasFrozen: consumedFreeze || prev.frozenDates.includes(missed),
+            streakBefore: streakBeforeDate(prev.history, prev.habits, missed),
+          });
+          next = { ...next, moodHistory: { ...next.moodHistory, [missed]: mood } };
         }
       }
       return { ...next, lastActiveDate: today };
@@ -314,7 +330,12 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
         }
         if (nowComplete) xp += XP_DAY_BONUS;
 
-        return { ...prev, history, xp };
+        const moodHistory =
+          nowComplete && !prev.moodHistory[today]
+            ? { ...prev.moodHistory, [today]: 'animated' as const }
+            : prev.moodHistory;
+
+        return { ...prev, history, xp, moodHistory };
       });
     },
     [commit, today, xpBoostActive]
@@ -399,6 +420,25 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
 
   const theme = data.theme === 'dark' ? darkColors : lightColors;
 
+  // Humor atual da Clove: dia fechado → animada; em aberto → neutra, ou
+  // brava/furiosa se ontem foi perdido sem bloqueio (fonte única: moodHistory).
+  const cloveMood = useMemo(
+    () => currentCloveMood({
+      dayComplete,
+      hasHabits: activeHabits.length > 0,
+      history: data.history,
+      habits: data.habits,
+      frozenDates: data.frozenDates,
+      today,
+    }),
+    [dayComplete, activeHabits.length, data.history, data.habits, data.frozenDates, today]
+  );
+
+  const moodStats = useMemo(
+    () => computeMoodStats(data.moodHistory, today),
+    [data.moodHistory, today]
+  );
+
   useEffect(() => {
     StatusBar.setBarStyle(data.theme === 'dark' ? 'light-content' : 'dark-content');
   }, [data.theme]);
@@ -431,6 +471,8 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     setTheme,
     isChestOpen,
     openChest,
+    cloveMood,
+    moodStats,
   };
 
   return <HabitDataContext.Provider value={value}>{children}</HabitDataContext.Provider>;
