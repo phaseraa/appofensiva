@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -62,9 +62,20 @@ export function CatMascot({ mood, theme, containerHeight }: CatMascotProps) {
     );
   }, [breathe]);
 
-  const message = useMemo(() => {
+  const [message, setMessage] = useState(() => MESSAGES.idle[0]);
+  const rotateMessage = useCallback(() => {
+    setMessage((current) => {
+      const list = MESSAGES[mood];
+      const options = list.filter((m) => m !== current);
+      const pick = options[Math.floor(Math.random() * options.length)] ?? list[0];
+      return pick;
+    });
+  }, [mood]);
+
+  // Ao mudar o humor, volta a uma frase condizente.
+  useEffect(() => {
     const list = MESSAGES[mood];
-    return list[Math.floor(Date.now() / 60000) % list.length];
+    setMessage((current) => (list.includes(current) ? current : list[0]));
   }, [mood]);
 
   const clampBounds = useCallback((): { maxX: number; minY: number; maxY: number } => {
@@ -146,6 +157,7 @@ export function CatMascot({ mood, theme, containerHeight }: CatMascotProps) {
       x: dragX.value,
       y: dragY.value,
     };
+    rotateMessage();
     setHeld(true);
     heldScale.value = withSpring(1.08, { damping: 14, stiffness: 200 });
   };
