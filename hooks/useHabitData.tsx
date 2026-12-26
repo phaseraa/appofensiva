@@ -10,18 +10,8 @@ import {
 } from 'react';
 import { AppState, StatusBar } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { AppData, CloveMood, DayRecord, Habit, ThemeMode, WeekPlan, WeekRewardType } from '@/lib/types';
-import {
-  XP_DAY_BONUS,
-  XP_PER_TASK,
-  POTION_DURATION_MS,
-  COINS_FREEZE_COST,
-  COINS_POTION_COST,
-  COINS_PER_CHEST,
-  MAX_FREEZES,
-  DEFAULT_WEEK_REWARDS,
-  weekStartKey,
-} from '@/lib/types';
+import type { AppData, CloveMood, DayRecord, Habit, ThemeMode } from '@/lib/types';
+import { XP_DAY_BONUS, XP_PER_TASK, POTION_COST, POTION_DURATION_MS } from '@/lib/types';
 import { addDays, dayDiff, todayKey } from '@/lib/date';
 import { moodForClosedDay, streakBeforeDate, currentCloveMood, computeMoodStats } from '@/lib/clove';
 import { darkColors, lightColors, type ThemeColors } from '@/lib/theme';
@@ -33,13 +23,10 @@ const EMPTY_DATA: AppData = {
   history: [],
   frozenDates: [],
   xp: 0,
-  cloveCoins: 0,
   freezes: 0,
   openedChests: [],
   potions: 0,
   xpBoostUntil: null,
-  weekPlan: null,
-  claimedRewards: [],
   profile: { name: 'Aventureiro', avatar: '🐱', username: 'aventureiro', photoUri: null },
   theme: 'light',
   lastActiveDate: null,
@@ -55,30 +42,10 @@ function normalize(raw: unknown): AppData {
     history: Array.isArray(d.history) ? d.history : [],
     frozenDates: Array.isArray(d.frozenDates) ? d.frozenDates : [],
     xp: typeof d.xp === 'number' ? d.xp : 0,
-    cloveCoins: typeof d.cloveCoins === 'number' ? d.cloveCoins : 0,
     freezes: typeof d.freezes === 'number' ? d.freezes : 0,
     openedChests: Array.isArray(d.openedChests) ? d.openedChests : [],
     potions: typeof d.potions === 'number' ? d.potions : 0,
     xpBoostUntil: typeof d.xpBoostUntil === 'number' ? d.xpBoostUntil : null,
-    weekPlan:
-      d.weekPlan && typeof d.weekPlan === 'object' && typeof (d.weekPlan as WeekPlan).weekStart === 'string'
-        ? {
-            weekStart: (d.weekPlan as WeekPlan).weekStart,
-            habitIds: Array.isArray((d.weekPlan as WeekPlan).habitIds)
-              ? (d.weekPlan as WeekPlan).habitIds
-              : [],
-            rewards: Array.isArray((d.weekPlan as WeekPlan).rewards)
-              ? (d.weekPlan as WeekPlan).rewards
-              : [],
-          }
-        : null,
-    claimedRewards: Array.isArray(d.claimedRewards)
-      ? d.claimedRewards.filter(
-          (r): r is { date: string; type: WeekRewardType } =>
-            !!r && typeof (r as { date?: unknown }).date === 'string' &&
-            ['chest', 'potion', 'coins'].includes((r as { type?: unknown }).type as string)
-        )
-      : [],
     profile:
       d.profile && typeof d.profile === 'object'
         ? {
@@ -134,12 +101,6 @@ function computeStreak(history: DayRecord[], habits: Habit[], today: string, fro
   return { value, guaranteedToday };
 }
 
-interface RewardClaimInfo {
-  coins: number;
-  xp: number;
-  potion: boolean;
-}
-
 interface HabitContextValue {
   data: AppData;
   loading: boolean;
@@ -153,14 +114,6 @@ interface HabitContextValue {
   completedCount: number;
   activeHabits: Habit[];
   progress: number;
-  weekPlan: WeekPlan | null;
-  /** Verdadeiro se já existe plano para a semana de hoje (semana fixa ativa). */
-  weekActive: boolean;
-  /** Verdadeiro se a semana salva já ficou para trás (precisa replanejar). */
-  weekExpired: boolean;
-  startWeek: (habitIds: string[]) => void;
-  claimWeekReward: (dateKey: string, type: WeekRewardType) => RewardClaimInfo;
-  isRewardClaimed: (dateKey: string, type: WeekRewardType) => boolean;
   addHabit: (name: string, icon: string, color: string) => void;
   editHabit: (id: string, name: string, icon: string, color: string) => void;
   removeHabit: (id: string) => void;
@@ -284,53 +237,6 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
 
   const activeHabits = useMemo(() => data.habits, [data.habits]);
 
-  // ---- Semana fixa ----------------------------------------------------------
-  const weekPlan = useMemo(() => data.weekPlan, [data.weekPlan]);
-  const currentWeekStart = useMemo(() => weekStartKey(today), [today]);
-  const weekActive = !!weekPlan && weekPlan.weekStart === currentWeekStart;
-  const weekExpired = !!weekPlan && weekPlan.weekStart !== currentWeekStart;
-
-  const startWeek = useCallback(
-    (habitIds: string[]) => {
-      commit((prev) => ({
-        ...prev,
-        weekPlan: { weekStart: currentWeekStart, habitIds, rewards: DEFAULT_WEEK_REWARDS },
-      }));
-    },
-    [commit, currentWeekStart]
-  );
-
-  const isRewardClaimed = useCallback(
-    (dateKey: string, type: WeekRewardType) =>
-      data.claimedRewards.some((r) => r.date === dateKey && r.type === type),
-    [data.claimedRewards]
-  );
-
-  const claimWeekReward = useCallback(
-    (dateKey: string, type: WeekRewardType): RewardClaimInfo => {
-      let result: RewardClaimInfo = { coins: 0, xp: 0, potion: false };
-      commit((prev) => {
-        if (prev.claimedRewards.some((r) => r.date === dateKey && r.type === type)) return prev;
-        result =
-          type === 'coins'
-            ? { coins: COINS_PER_CHEST, xp: 0, potion: false }
-            : type === 'potion'
-              ? { coins: 0, xp: 0, potion: true }
-              : { coins: COINS_PER_CHEST, xp: XP_PER_CHEST, potion: false };
-        return {
-          ...prev,
-          claimedRewards: [...prev.claimedRewards, { date: dateKey, type }],
-          cloveCoins: prev.cloveCoins + result.coins,
-          xp: prev.xp + result.xp,
-          potions: result.potion ? prev.potions + 1 : prev.potions,
-        };
-      });
-      return result;
-    },
-    [commit]
-  );
-  // --------------------------------------------------------------------------
-
   const xpBoostActive = !!(data.xpBoostUntil && data.xpBoostUntil > Date.now());
 
   const moveHabit = useCallback((id: string, direction: -1 | 1) => {
@@ -447,9 +353,9 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
   const buyFreeze = useCallback(() => {
     let ok = false;
     commit((prev) => {
-      if (prev.freezes >= MAX_FREEZES || prev.cloveCoins < COINS_FREEZE_COST) return prev;
+      if (prev.freezes >= 2 || prev.xp < 50) return prev;
       ok = true;
-      return { ...prev, freezes: prev.freezes + 1, cloveCoins: prev.cloveCoins - COINS_FREEZE_COST };
+      return { ...prev, freezes: prev.freezes + 1, xp: prev.xp - 50 };
     });
     return ok;
   }, [commit]);
@@ -457,9 +363,9 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
   const buyPotion = useCallback(() => {
     let ok = false;
     commit((prev) => {
-      if (prev.cloveCoins < COINS_POTION_COST) return prev;
+      if (prev.xp < POTION_COST) return prev;
       ok = true;
-      return { ...prev, cloveCoins: prev.cloveCoins - COINS_POTION_COST, potions: prev.potions + 1 };
+      return { ...prev, xp: prev.xp - POTION_COST, potions: prev.potions + 1 };
     });
     return ok;
   }, [commit]);
@@ -568,12 +474,6 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     completedCount,
     activeHabits,
     progress,
-    weekPlan,
-    weekActive,
-    weekExpired,
-    startWeek,
-    claimWeekReward,
-    isRewardClaimed,
     addHabit,
     editHabit,
     removeHabit,

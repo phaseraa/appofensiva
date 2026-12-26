@@ -93,9 +93,9 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
   }, [mood, cloveMood]);
 
   const clampBounds = useCallback((): { maxX: number; minY: number; maxY: number } => {
-    // Gato centralizado: o balão fica à direita dele, então reserva espaço
-    // (gato ~85px do centro + balão ~180px) para não sair da tela.
-    const maxX = Math.max(0, windowWidth / 2 - 85 - 180);
+    // O balão agora fica ao lado do gato: reserva ~165px à direita do gato
+    // para o balão não sair da tela.
+    const maxX = Math.max(0, windowWidth / 2 - 85 - 165);
     const minY = MIN_DRAG_Y;
     const maxY = Math.max(minY, containerHeight - OVERLAY_TOP - WRAP_HEIGHT);
     return { maxX, minY, maxY };
@@ -247,15 +247,9 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
         </Animated.View>
       </Animated.View>
       <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.bubbleWrap,
-          { transform: [{ translateX: dragX }, { translateY: dragY }] },
-        ]}
+        pointerEvents="box-none"
+        style={[styles.bubbleWrap, { transform: [{ translateX: dragX }, { translateY: dragY }] }]}
       >
-        <View style={[styles.bubble, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <Text style={[styles.bubbleText, { color: theme.text }]}>{message}</Text>
-        </View>
         <View style={styles.tailWrap}>
           <View
             style={[
@@ -264,6 +258,9 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
             ]}
           />
         </View>
+        <View style={[styles.bubble, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <Text style={[styles.bubbleText, { color: theme.text }]}>{message}</Text>
+        </View>
       </Animated.View>
     </View>
   );
@@ -271,12 +268,11 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
 
 const styles = StyleSheet.create({
   wrap: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 2,
   },
   bubbleWrap: {
-    position: 'absolute',
-    left: 152,
-    height: 150,
     flexDirection: 'row',
     alignItems: 'center',
   },
@@ -285,7 +281,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    maxWidth: 165,
+    maxWidth: 160,
     shadowColor: '#000000',
     shadowOpacity: 0.1,
     shadowRadius: 10,
@@ -299,7 +295,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   tailWrap: {
-    marginLeft: -9,
+    marginRight: -9,
   },
   tail: {
     width: 14,

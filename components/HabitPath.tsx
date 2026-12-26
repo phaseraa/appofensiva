@@ -9,7 +9,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import Animated, {
   FadeInDown,
   FadeOutDown,
@@ -20,116 +19,63 @@ import Animated, {
   withSpring,
   withDelay,
 } from 'react-native-reanimated';
-import { Check, ChevronDown, Coins, Flame, Gift, Zap } from 'lucide-react-native';
+import { Check, ChevronDown } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import type { ThemeColors } from '@/lib/theme';
-import type { WeekPlan, WeekRewardType, DayRecord } from '@/lib/types';
-import { addDays } from '@/lib/date';
+import { ChestNode } from './ChestNode';
 
-// ---------- Entradas da trilha semanal ---------------------------------------
-
-export interface DayEntry {
-  type: 'day';
-  date: string;
-  label: string;
-  state: 'done' | 'missed' | 'today' | 'locked';
-}
-
-export interface HabitEntry {
+interface PathItem {
   type: 'habit';
   habit: { id: string; name: string; icon: string; color: string };
   done: boolean;
 }
 
-export interface RewardEntry {
-  type: 'reward';
-  date: string;
-  rewardType: WeekRewardType;
-  claimed: boolean;
-  claimable: boolean;
+interface ChestItem {
+  type: 'chest';
+  chestKey: string;
 }
 
-export type WeekEntry = DayEntry | HabitEntry | RewardEntry;
+export type PathEntry = PathItem | ChestItem;
 
-const WEEKDAY_LETTERS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
-
-function isDateComplete(history: DayRecord[], habitIds: string[], dateKey: string): boolean {
-  const record = history.find((r) => r.date === dateKey);
-  return !!record && habitIds.length > 0 && habitIds.every((id) => record.completedHabitIds.includes(id));
+interface HabitPathProps {
+  entries: PathEntry[];
+  theme: ThemeColors;
+  isChestOpen: (key: string) => boolean;
+  openChest: (key: string) => void;
+  requestComplete: (id: string) => void;
 }
 
-export function buildWeekEntries(params: {
-  plan: WeekPlan;
-  habits: { id: string; name: string; icon: string; color: string }[];
-  history: DayRecord[];
-  today: string;
-  dayComplete: boolean;
-  isRewardClaimed: (date: string, type: WeekRewardType) => boolean;
-}): WeekEntry[] {
-  const { plan, habits, history, today, dayComplete, isRewardClaimed } = params;
-  const planHabits = plan.habitIds
-    .map((id) => habits.find((h) => h.id === id))
-    .filter((h): h is { id: string; name: string; icon: string; color: string } => !!h);
-
-  const entries: WeekEntry[] = [];
-  for (let i = 0; i < 7; i++) {
-    const date = addDays(plan.weekStart, i);
-    const dow = new Date(
-      Number(date.slice(0, 4)),
-      Number(date.slice(5, 7)) - 1,
-      Number(date.slice(8, 10))
-    ).getDay();
-    const isToday = date === today;
-    const isPast = date < today;
-
-    let state: DayEntry['state'];
-    if (isToday) state = 'today';
-    else if (isPast) state = isDateComplete(history, plan.habitIds, date) ? 'done' : 'missed';
-    else state = 'locked';
-
-    entries.push({ type: 'day', date, label: WEEKDAY_LETTERS[dow], state });
-
-    if (isToday) {
-      // As metas de hoje são os nós jogáveis da trilha.
-      for (const habit of planHabits) {
-        entries.push({
-          type: 'habit',
-          habit,
-          done: (history.find((r) => r.date === today)?.completedHabitIds ?? []).includes(habit.id),
-        });
-      }
-    }
-
-    const reward = plan.rewards.find((r) => r.dayIndex === dow);
-    if (reward) {
-      const claimed = isRewardClaimed(date, reward.type);
-      entries.push({
-        type: 'reward',
-        date,
-        rewardType: reward.type,
-        claimed,
-        claimable: isToday && dayComplete && !claimed,
-      });
-    }
+export function buildPathEntries(
+  habits: { id: string; name: string; icon: string; color: string }[],
+  completedIds: string[],
+  dayComplete: boolean
+): PathEntry[] {
+  const entries: PathEntry[] = [];
+  for (const habit of habits) {
+    entries.push({ type: 'habit', habit, done: completedIds.includes(habit.id) });
+  }
+  // Presente diário único: fica no fim da trilha e só existe quando o dia
+  // fecha (100% das metas concluídas).
+  if (dayComplete) {
+    entries.push({ type: 'chest', chestKey: 'final' });
   }
   return entries;
 }
 
-// Curva em S: desloca alternando esquerda/direita com conector bezier suave.
-const swayFor = (index: number) => (index % 2 === 0 ? -58 : 58);
+// Curva sinuosa: desloca alternando esquerda/direita descendo a trilha.
+const swayFor = (index: number) => (index % 2 === 0 ? -46 : 46);
 
 // Largura total da faixa da trilha: nó (170) + deslocamento máximo dos dois lados.
-const TRAIL_WIDTH = 170 + 58 * 2;
-const CONNECTOR_HEIGHT = 52;
+const TRAIL_WIDTH = 170 + 46 * 2;
+const CONNECTOR_HEIGHT = 44;
 
-interface HabitPathProps {
-  entries: WeekEntry[];
-  theme: ThemeColors;
-  onOpenReward: (date: string, type: WeekRewardType) => void;
-  requestComplete: (id: string) => void;
-}
-
-export function HabitPath({ entries, theme, onOpenReward, requestComplete }: HabitPathProps) {
+export function HabitPath({
+  entries,
+  theme,
+  isChestOpen,
+  openChest,
+  requestComplete,
+}: HabitPathProps) {
   const listRef = useRef<ScrollViewInstance | null>(null);
   const [showDownHint, setShowDownHint] = useState(false);
 
@@ -157,33 +103,26 @@ export function HabitPath({ entries, theme, onOpenReward, requestComplete }: Hab
                 prevSway={swayFor(index - 1)}
                 nextSway={sway}
                 theme={theme}
-                faded={entry.type === 'day' && entry.state === 'locked'}
               />
             ) : null;
 
-          if (entry.type === 'day') {
+          if (entry.type === 'chest') {
+            const opened = isChestOpen(entry.chestKey);
+            // Baú só pode ser aberto quando o bloco anterior ao dele está completo.
+            const habitsBefore = entries
+              .slice(0, index)
+              .filter((e): e is PathItem => e.type === 'habit');
+            const blockDone = habitsBefore.every((h) => h.done);
             return (
-              <View key={`day-${entry.date}`}>
+              <View key={`chest-${entry.chestKey}`}>
                 {connector}
                 <View style={styles.row}>
-                  <DayNode label={entry.label} state={entry.state} sway={sway} theme={theme} />
-                </View>
-              </View>
-            );
-          }
-
-          if (entry.type === 'reward') {
-            return (
-              <View key={`reward-${entry.date}-${entry.rewardType}`}>
-                {connector}
-                <View style={styles.row}>
-                  <RewardNode
-                    rewardType={entry.rewardType}
-                    claimed={entry.claimed}
-                    claimable={entry.claimable}
+                  <ChestNode
                     sway={sway}
+                    opened={opened}
+                    canOpen={blockDone && !opened}
                     theme={theme}
-                    onClaim={() => onOpenReward(entry.date, entry.rewardType)}
+                    onOpen={() => openChest(entry.chestKey)}
                   />
                 </View>
               </View>
@@ -215,41 +154,52 @@ export function HabitPath({ entries, theme, onOpenReward, requestComplete }: Hab
   );
 }
 
-// Conector bezier em S ligando o nó anterior ao próximo (estilo Duolingo).
+// Conector pontilhado em zigue-zague ligando o nó anterior ao próximo.
 function PathConnector({
   prevSway,
   nextSway,
   theme,
-  faded,
 }: {
   prevSway: number;
   nextSway: number;
   theme: ThemeColors;
-  faded: boolean;
 }) {
   const center = TRAIL_WIDTH / 2;
   const prevX = center + prevSway;
   const nextX = center + nextSway;
+  const lineColor = theme.track;
   const midY = CONNECTOR_HEIGHT / 2;
-  const bend = Math.abs(nextX - prevX) * 0.6;
-  const c1x = prevX;
-  const c1y = midY + (nextX > prevX ? bend : -bend) * 0.5;
-  const c2x = nextX;
-  const c2y = midY - (nextX > prevX ? bend : -bend) * 0.5;
-  const d = `M ${prevX} 4 C ${c1x} ${c1y}, ${c2x} ${c2y}, ${nextX} ${CONNECTOR_HEIGHT - 4}`;
 
   return (
     <View style={[styles.connector, { width: TRAIL_WIDTH, height: CONNECTOR_HEIGHT }]}>
-      <Svg width={TRAIL_WIDTH} height={CONNECTOR_HEIGHT}>
-        <Path
-          d={d}
-          stroke={faded ? theme.track : theme.primary}
-          strokeWidth={7}
-          strokeLinecap="round"
-          fill="none"
-          opacity={faded ? 0.45 : 0.9}
-        />
-      </Svg>
+      <View
+        style={[
+          styles.vLine,
+          { left: prevX - 1.5, top: 0, height: midY, borderLeftColor: lineColor },
+        ]}
+      />
+      <View
+        style={[
+          styles.hLine,
+          {
+            top: midY - 1.5,
+            left: Math.min(prevX, nextX) - 1.5,
+            width: Math.abs(nextX - prevX) + 3,
+            borderTopColor: lineColor,
+          },
+        ]}
+      />
+      <View
+        style={[
+          styles.vLine,
+          {
+            left: nextX - 1.5,
+            top: midY,
+            height: CONNECTOR_HEIGHT - midY,
+            borderLeftColor: lineColor,
+          },
+        ]}
+      />
     </View>
   );
 }
@@ -282,180 +232,6 @@ function ScrollHint({ theme, onPress }: { theme: ThemeColors; onPress: () => voi
         <ChevronDown size={22} color={theme.onPrimary} strokeWidth={3} />
       </Pressable>
     </Animated.View>
-  );
-}
-
-// Nó compacto do dia da semana (progresso fixo da semana).
-function DayNode({
-  label,
-  state,
-  sway,
-  theme,
-}: {
-  label: string;
-  state: 'done' | 'missed' | 'today' | 'locked';
-  sway: number;
-  theme: ThemeColors;
-}) {
-  const bg =
-    state === 'done'
-      ? theme.primary
-      : state === 'today'
-        ? theme.yellow
-        : state === 'missed'
-          ? theme.track
-          : theme.cardAlt;
-  const fg = state === 'done' || state === 'today' ? '#FFFFFF' : theme.textMuted;
-
-  return (
-    <View style={{ transform: [{ translateX: sway }] }}>
-      <View
-        style={[
-          styles.dayNode,
-          { backgroundColor: bg, borderColor: state === 'locked' ? theme.border : 'rgba(0,0,0,0.08)' },
-          state === 'today' && styles.dayNodeToday,
-        ]}
-      >
-        {state === 'done' ? (
-          <Check size={26} color={fg} strokeWidth={3.5} />
-        ) : (
-          <Text style={[styles.dayNodeText, { color: fg }]}>{label}</Text>
-        )}
-      </View>
-    </View>
-  );
-}
-
-// Nó de recompensa semanal: baú (XP + coins), poção ou Clove Coins.
-function RewardNode({
-  rewardType,
-  claimed,
-  claimable,
-  sway,
-  theme,
-  onClaim,
-}: {
-  rewardType: WeekRewardType;
-  claimed: boolean;
-  claimable: boolean;
-  sway: number;
-  theme: ThemeColors;
-  onClaim: () => void;
-}) {
-  const scale = useSharedValue(1);
-  const press = useSharedValue(0);
-  const glow = useSharedValue(0);
-
-  useEffect(() => {
-    if (claimable) {
-      glow.value = withRepeat(
-        withSequence(withTiming(1, { duration: 800 }), withTiming(0, { duration: 800 })),
-        -1,
-        false
-      );
-    } else {
-      glow.value = 0;
-    }
-  }, [claimable, glow]);
-
-  useEffect(() => {
-    if (claimed) {
-      scale.value = withSequence(withSpring(1.3), withDelay(60, withSpring(1)));
-    }
-  }, [claimed, scale]);
-
-  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-  const glowStyle = useAnimatedStyle(() => ({
-    opacity: 0.55 * glow.value,
-    transform: [{ scale: 1 + 0.08 * glow.value }],
-  }));
-  const pressStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: press.value * 5 }],
-  }));
-
-  const label =
-    rewardType === 'chest'
-      ? claimed
-        ? 'Presente coletado'
-        : claimable
-          ? 'Presente da semana!'
-          : 'Presente bloqueado'
-      : rewardType === 'potion'
-        ? claimed
-          ? 'Poção coletada'
-          : claimable
-            ? 'Poção de XP em Dobro!'
-            : 'Poção bloqueada'
-        : claimed
-          ? 'Coins coletados'
-          : claimable
-            ? 'Clove Coins!'
-            : 'Coins bloqueados';
-
-  return (
-    <View style={{ transform: [{ translateX: sway }] }}>
-      <Pressable
-        onPress={() => claimable && onClaim()}
-        disabled={!claimable}
-        onPressIn={() => {
-          press.value = withSpring(1);
-        }}
-        onPressOut={() => {
-          press.value = withSpring(0);
-        }}
-      >
-        <Animated.View style={[styles.nodeColumn, popStyle]}>
-          <View style={styles.glowHost} pointerEvents="none">
-            {claimable && (
-              <Animated.View
-                pointerEvents="none"
-                style={[styles.glowRing, { borderColor: theme.yellow }, glowStyle]}
-              />
-            )}
-          </View>
-          <Animated.View style={[styles.rewardStack, pressStyle]}>
-            <View
-              style={[
-                styles.rewardCircle,
-                {
-                  backgroundColor: claimed ? theme.cardAlt : theme.yellow,
-                  borderColor: claimed ? theme.border : '#E5A400',
-                  opacity: claimable || claimed ? 1 : 0.55,
-                },
-              ]}
-            >
-              {rewardType === 'chest' && <Gift size={30} color="#7A5C00" />}
-              {rewardType === 'potion' && <Zap size={30} color="#7A5C00" fill="#7A5C00" />}
-              {rewardType === 'coins' && <Coins size={30} color="#7A5C00" />}
-              {claimed && (
-                <View style={styles.claimedBadge}>
-                  <Check size={14} color="#FFFFFF" strokeWidth={3.5} />
-                </View>
-              )}
-            </View>
-          </Animated.View>
-          <View
-            style={[
-              styles.pill,
-              { backgroundColor: theme.card, borderColor: theme.border },
-              claimable && { backgroundColor: theme.yellow, borderColor: '#E5A400' },
-            ]}
-          >
-            <Text
-              style={[
-                styles.pillText,
-                { color: theme.text },
-                claimable && { color: '#7A5C00' },
-                claimed && { color: theme.textMuted },
-              ]}
-              numberOfLines={2}
-            >
-              {label}
-            </Text>
-          </View>
-        </Animated.View>
-      </Pressable>
-    </View>
   );
 }
 
@@ -545,16 +321,6 @@ function PathNode({
   );
 }
 
-// Selo do fim da semana (chama da ofensiva semanal).
-export function WeekFinale({ theme }: { theme: ThemeColors }) {
-  return (
-    <View style={[styles.finale, { backgroundColor: theme.card, borderColor: theme.border }]}>
-      <Flame size={26} color="#FF4B4B" fill="#FFC800" />
-      <Text style={[styles.finaleText, { color: theme.textMuted }]}>Fim da semana</Text>
-    </View>
-  );
-}
-
 const NODE = 84;
 
 const styles = StyleSheet.create({
@@ -571,6 +337,18 @@ const styles = StyleSheet.create({
   },
   connector: {
     alignSelf: 'center',
+  },
+  vLine: {
+    position: 'absolute',
+    width: 3,
+    borderLeftWidth: 3,
+    borderStyle: 'dashed',
+  },
+  hLine: {
+    position: 'absolute',
+    height: 3,
+    borderTopWidth: 3,
+    borderStyle: 'dashed',
   },
   row: {
     alignItems: 'center',
@@ -598,74 +376,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     width: 170,
   },
-  dayNode: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 3,
-    shadowColor: '#000000',
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
-  },
-  dayNodeToday: {
-    shadowColor: '#FFC800',
-    shadowOpacity: 0.45,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  dayNodeText: {
-    fontFamily: 'Inter-ExtraBold',
-    fontSize: 24,
-  },
-  rewardStack: {
-    width: NODE + 5,
-    height: NODE + 6,
-  },
-  rewardCircle: {
-    width: NODE,
-    height: NODE,
-    borderRadius: NODE / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 3,
-    shadowColor: '#000000',
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 5,
-  },
-  claimedBadge: {
-    position: 'absolute',
-    right: 4,
-    bottom: 4,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: '#58CC02',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-  },
-  glowHost: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: NODE + 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  glowRing: {
-    width: NODE + 18,
-    height: NODE + 18,
-    borderRadius: (NODE + 18) / 2,
-    borderWidth: 3,
-  },
   capStack: {
     width: NODE + 5,
     height: NODE + 6,
@@ -689,11 +399,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 3,
-    shadowColor: '#000000',
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 5,
   },
   capSheen: {
     position: 'absolute',
@@ -724,18 +429,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 17,
     textAlign: 'center',
-  },
-  finale: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderRadius: 999,
-    borderWidth: 2,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-  },
-  finaleText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 13,
   },
 });
