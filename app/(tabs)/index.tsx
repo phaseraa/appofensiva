@@ -120,15 +120,6 @@ export default function HojeScreen() {
         />
       </ImageBackground>
       ) : null}
-      <View pointerEvents="none" style={styles.lottieBackground}>
-        <LottieView
-          source={require('@/assets/animations/gatofundo.json')}
-          autoPlay
-          loop
-          resizeMode="cover"
-          style={{ flex: 1, opacity: 0.3 }}
-        />
-      </View>
     </View>
   );
 
@@ -240,11 +231,6 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
   },
-  lottieBackground: {
-    ...StyleSheet.absoluteFill,
-    zIndex: 1,
-    elevation: 1,
-  },
   wallpaperBackground: {
     ...StyleSheet.absoluteFill,
     zIndex: 0,
@@ -301,7 +287,7 @@ const styles = StyleSheet.create({
   },
   mascotOverlay: {
     position: 'absolute',
-    top: 96,
+    top: 0,
     left: 0,
     right: 0,
     alignItems: 'center',

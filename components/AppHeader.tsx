@@ -53,14 +53,6 @@ export function AppHeader({ onOpenSettings }: { onOpenSettings: () => void }) {
       ]}
     >
       <View style={styles.topRow}>
-        <View style={[styles.moodPill, { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
-          <Flame
-            size={16}
-            color={lit ? FIRE_LIT : FIRE_OUT}
-            fill={lit ? theme.yellow : 'transparent'}
-          />
-          <Text style={[styles.moodPillText, { color: theme.onPrimary }]}>Humor da Clove</Text>
-        </View>
         <Pressable onPress={onOpenSettings} hitSlop={8} style={styles.gearButton}>
           <Settings size={26} color={theme.text} />
         </Pressable>
@@ -115,21 +107,7 @@ const styles = StyleSheet.create({
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  moodPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.35)',
-  },
-  moodPillText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 12,
+    justifyContent: 'flex-end',
   },
   statsRow: {
     flexDirection: 'row',

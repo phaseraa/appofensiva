@@ -34,10 +34,10 @@ const POSITION_KEY = '@catmascot_position_v1';
 
 // Altura ocupada pelo gato (o balão fica ao lado, não empilha).
 const WRAP_HEIGHT = 150;
-// O overlay do mascote fica a 110px do topo da área útil (logo abaixo do
-// cabeçalho); o limite de arraste evita encostar no cabeçalho.
-const OVERLAY_TOP = 110;
-const MIN_DRAG_Y = -60;
+// O overlay do mascote fica a 60px do topo da área útil (logo abaixo da linha
+// de humor); o limite de arraste evita encostar no cabeçalho.
+const OVERLAY_TOP = 60;
+const MIN_DRAG_Y = -80;
 
 interface CatMascotProps {
   mood: CatMood;
