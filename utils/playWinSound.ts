@@ -1,17 +1,44 @@
-import { Audio } from 'expo-av';
 import winSoundAsset from '@/assets/sounds/win.mp3';
 
-let soundRef: Audio.Sound | null = null;
+interface SoundLike {
+  setOnPlaybackStatusUpdate: (cb: (status: { didJustFinish?: boolean }) => void) => void;
+  playAsync: () => Promise<void>;
+  stopAsync: () => Promise<void>;
+  unloadAsync: () => Promise<void>;
+}
+
+type SoundStatic = {
+  createAsync: (source: unknown) => Promise<{ sound: SoundLike }>;
+};
+
+let soundRef: SoundLike | null = null;
 let isBusy = false;
+
+// Carrega o expo-av de forma preguiçosa: em ambientes sem o módulo nativo
+// (Expo Go / web) o som é simplesmente ignorado, sem derrubar o app.
+function loadAudio(): SoundStatic | null {
+  try {
+    const expoAv = require('expo-av') as { Audio?: { Sound?: unknown } } | undefined;
+    const Sound = expoAv?.Audio?.Sound;
+    if (!Sound || typeof (Sound as { createAsync?: unknown }).createAsync !== 'function') {
+      return null;
+    }
+    return Sound as SoundStatic;
+  } catch {
+    return null;
+  }
+}
 
 export async function playWinSound(): Promise<void> {
   if (isBusy) return; // evita disparos duplicados
+  const Sound = loadAudio();
+  if (!Sound) return;
   isBusy = true;
   try {
-    const { sound } = await Audio.Sound.createAsync(winSoundAsset);
+    const { sound } = await Sound.createAsync(winSoundAsset);
     soundRef = sound;
     sound.setOnPlaybackStatusUpdate((status) => {
-      if ('didJustFinish' in status && status.didJustFinish) {
+      if (status.didJustFinish) {
         stopWinSound();
       }
     });

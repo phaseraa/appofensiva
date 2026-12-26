@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, ImageBackground, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, ImageBackground, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import LottieView from 'lottie-react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
@@ -14,7 +14,7 @@ import { CatMascot, type CatMood } from '@/components/CatMascot';
 import { ConfirmCompleteModal } from '@/components/ConfirmCompleteModal';
 import { CelebrationModal } from '@/components/CelebrationModal';
 import { OnboardingModal } from '@/components/OnboardingModal';
-import { XP_PER_TASK, XP_DAY_BONUS } from '@/lib/types';
+import { XP_PER_TASK, XP_DAY_BONUS, XP_PER_CHEST } from '@/lib/types';
 import type { Habit } from '@/lib/types';
 import { useWallpaper } from '@/hooks/useWallpaperPreference';
 
@@ -40,6 +40,7 @@ export default function HojeScreen() {
   const router = useRouter();
   const [pendingHabit, setPendingHabit] = useState<Habit | null>(null);
   const [celebrate, setCelebrate] = useState(false);
+  const [chestReward, setChestReward] = useState(false);
   const [pathHeight, setPathHeight] = useState(0);
   const { wallpaper, scrimIntensity } = useWallpaper();
   const themeBackground = isDark ? '#131F24' : '#FFFFFF';
@@ -147,7 +148,10 @@ export default function HojeScreen() {
                 entries={entries}
                 theme={theme}
                 isChestOpen={isChestOpen}
-                openChest={openChest}
+                openChest={(key) => {
+                  openChest(key);
+                  setChestReward(true);
+                }}
                 requestComplete={(id) => {
                   const habit = activeHabits.find((h) => h.id === id);
                   if (habit) setPendingHabit(habit);
@@ -173,6 +177,33 @@ export default function HojeScreen() {
         }}
         onCancel={() => setPendingHabit(null)}
       />
+
+      <Modal visible={chestReward} transparent animationType="fade">
+        <Pressable
+          style={[styles.rewardBackdrop, { backgroundColor: theme.overlay }]}
+          onPress={() => setChestReward(false)}
+        >
+          <Pressable
+            style={[styles.rewardCard, { backgroundColor: theme.card, borderColor: theme.yellow }]}
+            onPress={() => {}}
+          >
+            <LottieView
+              source={require('@/assets/animations/gift.json')}
+              autoPlay
+              loop
+              style={styles.rewardLottie}
+            />
+            <Text style={[styles.rewardTitle, { color: theme.text }]}>Presente resgatado!</Text>
+            <Text style={[styles.rewardXp, { color: theme.orange }]}>+{XP_PER_CHEST} XP bônus</Text>
+            <Pressable
+              style={[styles.rewardButton, { backgroundColor: theme.primary }]}
+              onPress={() => setChestReward(false)}
+            >
+              <Text style={[styles.rewardButtonText, { color: theme.onPrimary }]}>Legal!</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <CelebrationModal
         visible={celebrate}
@@ -230,9 +261,47 @@ const styles = StyleSheet.create({
   pathWrap: {
     flex: 1,
   },
+  rewardBackdrop: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  rewardCard: {
+    width: '100%',
+    maxWidth: 320,
+    borderRadius: 24,
+    borderWidth: 3,
+    padding: 20,
+    alignItems: 'center',
+    gap: 8,
+  },
+  rewardLottie: {
+    width: 110,
+    height: 110,
+  },
+  rewardTitle: {
+    fontFamily: 'Inter-ExtraBold',
+    fontSize: 22,
+  },
+  rewardXp: {
+    fontFamily: 'Inter-Bold',
+    fontSize: 18,
+  },
+  rewardButton: {
+    alignSelf: 'stretch',
+    borderRadius: 14,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  rewardButtonText: {
+    fontFamily: 'Inter-ExtraBold',
+    fontSize: 16,
+  },
   mascotOverlay: {
     position: 'absolute',
-    top: 150,
+    top: 96,
     left: 0,
     right: 0,
     alignItems: 'center',

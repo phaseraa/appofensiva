@@ -32,12 +32,12 @@ const CLOVE_MESSAGES: Record<string, string[]> = {
 const LONG_PRESS_MS = 350;
 const POSITION_KEY = '@catmascot_position_v1';
 
-// Altura ocupada pelo balão + gato (referência para os limites verticais).
-const WRAP_HEIGHT = 170;
-// O overlay do mascote fica a 150px do topo da área útil; subir mais que
-// isso aproximaria o balão do cabeçalho.
-const OVERLAY_TOP = 150;
-const MIN_DRAG_Y = -110;
+// Altura ocupada pelo gato (o balão fica ao lado, não empilha).
+const WRAP_HEIGHT = 150;
+// O overlay do mascote fica a 110px do topo da área útil (logo abaixo do
+// cabeçalho); o limite de arraste evita encostar no cabeçalho.
+const OVERLAY_TOP = 110;
+const MIN_DRAG_Y = -60;
 
 interface CatMascotProps {
   mood: CatMood;
@@ -93,7 +93,9 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
   }, [mood, cloveMood]);
 
   const clampBounds = useCallback((): { maxX: number; minY: number; maxY: number } => {
-    const maxX = Math.max(0, windowWidth / 2 - 85);
+    // O balão agora fica ao lado do gato: reserva ~165px à direita do gato
+    // para o balão não sair da tela.
+    const maxX = Math.max(0, windowWidth / 2 - 85 - 165);
     const minY = MIN_DRAG_Y;
     const maxY = Math.max(minY, containerHeight - OVERLAY_TOP - WRAP_HEIGHT);
     return { maxX, minY, maxY };
@@ -204,22 +206,6 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
     <View pointerEvents="box-none" style={styles.wrap}>
       <Animated.View
         pointerEvents="box-none"
-        style={[styles.bubbleWrap, { transform: [{ translateX: dragX }, { translateY: dragY }] }]}
-      >
-        <View style={[styles.bubble, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <Text style={[styles.bubbleText, { color: theme.text }]}>{message}</Text>
-        </View>
-        <View style={styles.tailWrap}>
-          <View
-            style={[
-              styles.tail,
-              { backgroundColor: theme.card, borderBottomColor: theme.border, borderRightColor: theme.border },
-            ]}
-          />
-        </View>
-      </Animated.View>
-      <Animated.View
-        pointerEvents="box-none"
         style={[
           styles.catWrap,
           {
@@ -260,25 +246,42 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
           </Pressable>
         </Animated.View>
       </Animated.View>
+      <Animated.View
+        pointerEvents="box-none"
+        style={[styles.bubbleWrap, { transform: [{ translateX: dragX }, { translateY: dragY }] }]}
+      >
+        <View style={styles.tailWrap}>
+          <View
+            style={[
+              styles.tail,
+              { backgroundColor: theme.card, borderTopColor: theme.border, borderLeftColor: theme.border },
+            ]}
+          />
+        </View>
+        <View style={[styles.bubble, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <Text style={[styles.bubbleText, { color: theme.text }]}>{message}</Text>
+        </View>
+      </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: {
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
   },
   bubbleWrap: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: -16,
   },
   bubble: {
     borderRadius: 20,
     borderWidth: 2,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    maxWidth: 230,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    maxWidth: 160,
     shadowColor: '#000000',
     shadowOpacity: 0.1,
     shadowRadius: 10,
@@ -292,22 +295,19 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   tailWrap: {
-    marginTop: -9,
-    marginLeft: 56,
-    alignSelf: 'flex-start',
+    marginRight: -9,
   },
   tail: {
     width: 14,
     height: 14,
-    borderRightWidth: 2,
-    borderBottomWidth: 2,
-    borderBottomRightRadius: 3,
+    borderLeftWidth: 2,
+    borderTopWidth: 2,
+    borderTopLeftRadius: 3,
     transform: [{ rotate: '45deg' }],
   },
   catWrap: {
     width: 150,
     height: 150,
-    marginTop: -12,
     alignItems: 'center',
     justifyContent: 'center',
   },
