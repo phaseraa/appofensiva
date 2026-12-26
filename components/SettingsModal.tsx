@@ -572,12 +572,19 @@ function MetasTab() {
 
 function LojaTab() {
   const { data, theme, streak, buyFreeze, buyPotion, usePotion, xpBoostActive } = useHabitData();
-  const canBuyFreeze = data.freezes < MAX_FREEZES && data.xp >= FREEZE_COST;
-  const canBuyPotion = data.xp >= POTION_COST;
+  const canBuyFreeze = data.freezes < MAX_FREEZES && data.cloveCoins >= FREEZE_COST;
+  const canBuyPotion = data.cloveCoins >= POTION_COST;
   const canUsePotion = data.potions > 0 && !xpBoostActive;
 
   return (
     <SettingsScroll>
+      <View style={[styles.coinBalanceCard, { backgroundColor: theme.orangeSoft, borderColor: theme.orange }]}
+      >
+        <Text style={{ fontSize: 26 }}>🪙</Text>
+        <Text style={[styles.coinBalanceText, { color: theme.text }]}>
+          {data.cloveCoins} Clove Coins
+        </Text>
+      </View>
       <Text style={[styles.section, { color: theme.textMuted }]}>Consumíveis</Text>
       <View style={[styles.shopCard, { backgroundColor: theme.blueSoft }]}>
         <Snowflake size={28} color={theme.blue} />
@@ -593,7 +600,7 @@ function LojaTab() {
           disabled={!canBuyFreeze}
         >
           <Text style={[styles.buyButtonText, { color: theme.onPrimary }]}>
-            {canBuyFreeze ? `Comprar (${FREEZE_COST} XP)` : 'XP insuficiente ou limite atingido'}
+            {canBuyFreeze ? `Comprar (${FREEZE_COST} moedas)` : 'Moedas insuficientes ou limite atingido'}
           </Text>
         </Pressable>
       </View>
@@ -618,7 +625,7 @@ function LojaTab() {
               disabled={!canBuyPotion}
             >
               <Text style={[styles.buyButtonText, { color: theme.onPrimary }]}>
-                {canBuyPotion ? `Comprar (${POTION_COST} XP)` : 'XP insuficiente'}
+                {canBuyPotion ? `Comprar (${POTION_COST} moedas)` : 'Moedas insuficientes'}
               </Text>
             </Pressable>
             <Pressable
@@ -922,6 +929,19 @@ const styles = StyleSheet.create({
   potionRowButton: {
     flex: 1,
     marginTop: 4,
+  },
+  coinBalanceCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 16,
+    borderWidth: 2,
+    paddingVertical: 10,
+  },
+  coinBalanceText: {
+    fontFamily: 'Inter-ExtraBold',
+    fontSize: 16,
   },
   metasFab: {
     position: 'absolute',

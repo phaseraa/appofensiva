@@ -4,8 +4,8 @@ import {
   Text,
   StyleSheet,
   Pressable,
+  PanResponder,
   useWindowDimensions,
-  type GestureResponderEvent,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Animated, { useSharedValue, withRepeat, withSpring, withSequence, withTiming } from 'react-native-reanimated';
@@ -32,12 +32,12 @@ const CLOVE_MESSAGES: Record<string, string[]> = {
 const LONG_PRESS_MS = 350;
 const POSITION_KEY = '@catmascot_position_v1';
 
-// Altura ocupada pelo gato (o balão fica ao lado, não empilha).
-const WRAP_HEIGHT = 150;
-// O overlay do mascote fica a 110px do topo da área útil (logo abaixo do
-// cabeçalho); o limite de arraste evita encostar no cabeçalho.
-const OVERLAY_TOP = 110;
-const MIN_DRAG_Y = -60;
+// Posição inicial: centralizada no eixo X, próxima ao topo (logo abaixo da
+// linha de humor). O arraste parte daí e o { x, y } salvo é um delta.
+const HOME = { x: 0, y: 0 };
+// O balão agora fica ACIMA do gato: o gato não precisa reservar espaço
+// lateral, então o arraste 2D pode usar quase toda a largura da tela.
+const BUBBLE_MARGIN = 90;
 
 interface CatMascotProps {
   mood: CatMood;
@@ -51,17 +51,99 @@ interface CatMascotProps {
 export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascotProps) {
   const breathe = useSharedValue(1);
   const shakeX = useSharedValue(0);
-  const dragX = useSharedValue(0);
-  const dragY = useSharedValue(0);
+  const dragX = useSharedValue(HOME.x);
+  const dragY = useSharedValue(HOME.y);
   const heldScale = useSharedValue(1);
   const player = useAudioPlayer(meowSound);
   const playerRef = useRef(player);
   playerRef.current = player;
   const [held, setHeld] = useState(false);
-  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const dragGestureRef = useRef(false);
-  const dragStartRef = useRef({ pageX: 0, pageY: 0, x: 0, y: 0 });
   const { width: windowWidth } = useWindowDimensions();
+
+  // Arraste 2D contínuo via PanResponder: sem timer de long-press e sem
+  // depender de onPressMove (que a ScrollView pode interceptar).
+  const stateRef = useRef({ x: HOME.x, y: HOME.y, moved: false });
+  const panRef = useRef<PanResponder | null>(null);
+
+  const clampBounds = useCallback((): { maxX: number; minY: number; maxY: number } => {
+    // O gato ocupa ~85px de cada lado do centro; o resto é livre para arrastar.
+    const maxX = Math.max(0, windowWidth / 2 - BUBBLE_MARGIN);
+    const minY = -20;
+    const maxY = Math.max(minY, containerHeight - WRAP_HEIGHT - 40);
+    return { maxX, minY, maxY };
+  }, [windowWidth, containerHeight]);
+
+  const clampDrag = useCallback(
+    (x: number, y: number): { x: number; y: number } => {
+      const { maxX, minY, maxY } = clampBounds();
+      return {
+        x: Math.max(-maxX, Math.min(maxX, x)),
+        y: Math.max(minY, Math.min(maxY, y)),
+      };
+    },
+    [clampBounds]
+  );
+
+  // Restaura a posição salva e re-aplica os limites se a tela mudar.
+  useEffect(() => {
+    let cancelled = false;
+    AsyncStorage.getItem(POSITION_KEY)
+      .then((raw) => {
+        if (cancelled || !raw) return;
+        const parsed = JSON.parse(raw) as { x?: unknown; y?: unknown };
+        if (typeof parsed?.x !== 'number' || typeof parsed?.y !== 'number') return;
+        const safe = clampDrag(parsed.x, parsed.y);
+        dragX.value = safe.x;
+        dragY.value = safe.y;
+        stateRef.current.x = safe.x;
+        stateRef.current.y = safe.y;
+      })
+      .catch(() => {
+        // posição salva inválida: mantém o padrão centralizado
+      });
+    return () => {
+      cancelled = true;
+    };
+    // Re-clampa também quando os limites mudam (rotação/resize).
+  }, [clampDrag, dragX, dragY]);
+
+  const persistPosition = useCallback(
+    (x: number, y: number) => {
+      AsyncStorage.setItem(POSITION_KEY, JSON.stringify({ x, y })).catch(() => {
+        // falha ao salvar: o mascote apenas volta ao centro no próximo app
+      });
+    },
+    []
+  );
+
+  if (panRef.current === null) {
+    panRef.current = PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 2 || Math.abs(g.dy) > 2,
+      onPanResponderGrant: () => {
+        stateRef.current = { x: dragX.value, y: dragY.value, moved: false };
+        setHeld(true);
+        heldScale.value = withSpring(1.08, { damping: 14, stiffness: 200 });
+        rotateMessage();
+      },
+      onPanResponderMove: (e, g) => {
+        if (Math.abs(g.dx) > 4 || Math.abs(g.dy) > 4) stateRef.current.moved = true;
+        const next = clampDrag(stateRef.current.x + g.dx, stateRef.current.y + g.dy);
+        dragX.value = next.x;
+        dragY.value = next.y;
+      },
+      onPanResponderRelease: () => {
+        setHeld(false);
+        heldScale.value = withSpring(1, { damping: 14, stiffness: 200 });
+        if (stateRef.current.moved) persistPosition(dragX.value, dragY.value);
+      },
+      onPanResponderTerminate: () => {
+        setHeld(false);
+        heldScale.value = withSpring(1, { damping: 14, stiffness: 200 });
+      },
+    });
+  }
+  const panHandlers = panRef.current!.panHandlers;
 
   useEffect(() => {
     breathe.value = withRepeat(
@@ -92,56 +174,6 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
     setMessage((current) => (list.includes(current) ? current : list[0]));
   }, [mood, cloveMood]);
 
-  const clampBounds = useCallback((): { maxX: number; minY: number; maxY: number } => {
-    // O balão agora fica ao lado do gato: reserva ~165px à direita do gato
-    // para o balão não sair da tela.
-    const maxX = Math.max(0, windowWidth / 2 - 85 - 165);
-    const minY = MIN_DRAG_Y;
-    const maxY = Math.max(minY, containerHeight - OVERLAY_TOP - WRAP_HEIGHT);
-    return { maxX, minY, maxY };
-  }, [windowWidth, containerHeight]);
-
-  const clampDrag = useCallback(
-    (x: number, y: number): { x: number; y: number } => {
-      const { maxX, minY, maxY } = clampBounds();
-      return {
-        x: Math.max(-maxX, Math.min(maxX, x)),
-        y: Math.max(minY, Math.min(maxY, y)),
-      };
-    },
-    [clampBounds]
-  );
-
-  // Restaura a posição salva e re-aplica os limites se a tela mudar.
-  useEffect(() => {
-    let cancelled = false;
-    AsyncStorage.getItem(POSITION_KEY)
-      .then((raw) => {
-        if (cancelled || !raw) return;
-        const parsed = JSON.parse(raw) as { x?: unknown; y?: unknown };
-        if (typeof parsed?.x !== 'number' || typeof parsed?.y !== 'number') return;
-        const safe = clampDrag(parsed.x, parsed.y);
-        dragX.value = safe.x;
-        dragY.value = safe.y;
-      })
-      .catch(() => {
-        // posição salva inválida: mantém o padrão centralizado
-      });
-    return () => {
-      cancelled = true;
-    };
-    // Re-clampa também quando os limites mudam (rotação/resize).
-  }, [clampDrag, dragX, dragY]);
-
-  const persistPosition = useCallback(
-    (x: number, y: number) => {
-      AsyncStorage.setItem(POSITION_KEY, JSON.stringify({ x, y })).catch(() => {
-        // falha ao salvar: o mascote apenas volta ao centro no próximo app
-      });
-    },
-    []
-  );
-
   const playMeow = () => {
     try {
       playerRef.current.seekTo(0);
@@ -151,9 +183,9 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
     }
   };
 
-  const handlePress = () => {
-    if (dragGestureRef.current) {
-      dragGestureRef.current = false;
+  const handleTap = () => {
+    if (stateRef.current.moved) {
+      stateRef.current.moved = false;
       return;
     }
     playMeow();
@@ -163,43 +195,6 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
       withTiming(-5, { duration: 60 }),
       withTiming(0, { duration: 60 })
     );
-  };
-
-  const handleLongPress = (e: GestureResponderEvent) => {
-    dragGestureRef.current = true;
-    dragStartRef.current = {
-      pageX: e.nativeEvent.pageX,
-      pageY: e.nativeEvent.pageY,
-      x: dragX.value,
-      y: dragY.value,
-    };
-    rotateMessage();
-    setHeld(true);
-    heldScale.value = withSpring(1.08, { damping: 14, stiffness: 200 });
-  };
-
-  const handleMove = (e: GestureResponderEvent) => {
-    if (!dragGestureRef.current) return;
-    const start = dragStartRef.current;
-    const next = clampDrag(
-      start.x + (e.nativeEvent.pageX - start.pageX),
-      start.y + (e.nativeEvent.pageY - start.pageY)
-    );
-    dragX.value = next.x;
-    dragY.value = next.y;
-  };
-
-  const handleRelease = () => {
-    if (longPressTimer.current) {
-      clearTimeout(longPressTimer.current);
-      longPressTimer.current = null;
-    }
-    if (!held) return;
-    setHeld(false);
-    heldScale.value = withSpring(1, { damping: 14, stiffness: 200 });
-    if (dragGestureRef.current) {
-      persistPosition(dragX.value, dragY.value);
-    }
   };
 
   return (
@@ -229,13 +224,10 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
             held && styles.catHeld,
           ]}
         >
-          <Pressable
-            onPress={handlePress}
-            onLongPress={handleLongPress}
-            onPressOut={handleRelease}
-            onPressMove={handleMove}
-            delayLongPress={LONG_PRESS_MS}
+          <View
             style={styles.catPressable}
+            {...panHandlers}
+            onTouchEnd={handleTap}
           >
             <LottieView
               source={require('@/assets/animations/pookie.json')}
@@ -243,13 +235,19 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
               loop
               style={styles.catLottie}
             />
-          </Pressable>
+          </View>
         </Animated.View>
       </Animated.View>
       <Animated.View
-        pointerEvents="box-none"
-        style={[styles.bubbleWrap, { transform: [{ translateX: dragX }, { translateY: dragY }] }]}
+        pointerEvents="none"
+        style={[
+          styles.bubbleWrap,
+          { transform: [{ translateX: dragX }, { translateY: dragY }] },
+        ]}
       >
+        <View style={[styles.bubble, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <Text style={[styles.bubbleText, { color: theme.text }]}>{message}</Text>
+        </View>
         <View style={styles.tailWrap}>
           <View
             style={[
@@ -257,9 +255,6 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
               { backgroundColor: theme.card, borderTopColor: theme.border, borderLeftColor: theme.border },
             ]}
           />
-        </View>
-        <View style={[styles.bubble, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <Text style={[styles.bubbleText, { color: theme.text }]}>{message}</Text>
         </View>
       </Animated.View>
     </View>
