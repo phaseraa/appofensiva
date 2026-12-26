@@ -54,11 +54,3 @@ const MONTHS = [
 export function monthName(month: number): string {
   return MONTHS[month];
 }
-
-/** Domingo da semana à qual a data pertence. */
-export function weekStartFor(dateKey: string): string {
-  const [y, m, d] = dateKey.split('-').map(Number);
-  const dt = new Date(y, m - 1, d);
-  dt.setDate(dt.getDate() - dt.getDay());
-  return toDateKey(dt);
-}

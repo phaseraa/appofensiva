@@ -10,16 +10,9 @@ import {
 } from 'react';
 import { AppState, StatusBar } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { AppData, CloveMood, DayRecord, Habit, ThemeMode, WeekPlan, WeekReward } from '@/lib/types';
-import {
-  XP_DAY_BONUS,
-  XP_PER_TASK,
-  POTION_COST,
-  POTION_DURATION_MS,
-  COINS_PER_CHEST,
-  COINS_FOR_COIN_REWARD,
-} from '@/lib/types';
-import { addDays, dayDiff, todayKey, weekStartFor } from '@/lib/date';
+import type { AppData, CloveMood, DayRecord, Habit, ThemeMode } from '@/lib/types';
+import { XP_DAY_BONUS, XP_PER_TASK, POTION_COST, POTION_DURATION_MS } from '@/lib/types';
+import { addDays, dayDiff, todayKey } from '@/lib/date';
 import { moodForClosedDay, streakBeforeDate, currentCloveMood, computeMoodStats } from '@/lib/clove';
 import { darkColors, lightColors, type ThemeColors } from '@/lib/theme';
 
@@ -30,7 +23,6 @@ const EMPTY_DATA: AppData = {
   history: [],
   frozenDates: [],
   xp: 0,
-  cloveCoins: 0,
   freezes: 0,
   openedChests: [],
   potions: 0,
@@ -40,20 +32,7 @@ const EMPTY_DATA: AppData = {
   lastActiveDate: null,
   onboarded: false,
   moodHistory: {},
-  week: null,
 };
-
-function normalizeWeek(raw: unknown): WeekPlan | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const w = raw as Partial<WeekPlan>;
-  if (typeof w.start !== 'string' || !Array.isArray(w.habits) || w.habits.length === 0) return null;
-  return {
-    start: w.start,
-    habits: w.habits as Habit[],
-    rewards: Array.isArray(w.rewards) ? (w.rewards as WeekPlan['rewards']) : [],
-    progress: w.progress && typeof w.progress === 'object' ? w.progress : {},
-  };
-}
 
 function normalize(raw: unknown): AppData {
   if (!raw || typeof raw !== 'object') return EMPTY_DATA;
@@ -63,7 +42,6 @@ function normalize(raw: unknown): AppData {
     history: Array.isArray(d.history) ? d.history : [],
     frozenDates: Array.isArray(d.frozenDates) ? d.frozenDates : [],
     xp: typeof d.xp === 'number' ? d.xp : 0,
-    cloveCoins: typeof d.cloveCoins === 'number' ? d.cloveCoins : 0,
     freezes: typeof d.freezes === 'number' ? d.freezes : 0,
     openedChests: Array.isArray(d.openedChests) ? d.openedChests : [],
     potions: typeof d.potions === 'number' ? d.potions : 0,
@@ -85,7 +63,6 @@ function normalize(raw: unknown): AppData {
         ? d.onboarded
         : Array.isArray(d.habits) && d.habits.length > 0,
     moodHistory: d.moodHistory && typeof d.moodHistory === 'object' ? d.moodHistory : {},
-    week: normalizeWeek(d.week),
   };
 }
 
@@ -143,10 +120,6 @@ interface HabitContextValue {
   moveHabit: (id: string, direction: -1 | 1) => void;
   completeHabit: (id: string) => void;
   setOnboarded: () => void;
-  /** Gera o caminho da semana a partir das metas já cadastradas. */
-  startWeek: () => void;
-  /** Descarta a semana atual (fim de semana) para permitir montar a próxima. */
-  clearWeek: () => void;
   buyFreeze: () => boolean;
   buyPotion: () => boolean;
   usePotion: () => boolean;
@@ -156,8 +129,6 @@ interface HabitContextValue {
   setTheme: (theme: ThemeMode) => void;
   isChestOpen: (key: string) => boolean;
   openChest: (key: string) => void;
-  /** Recompensa semanal (baú/poção/moedas) por índice de posição na trilha. */
-  collectWeekReward: (reward: WeekReward) => void;
   resetAllData: () => void;
   cloveMood: CloveMood;
   moodStats: { animatedStreak: number; bestStreak: number; recent: { date: string; mood: CloveMood | null }[] };
@@ -264,25 +235,7 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     });
   }, [loading, today, commit]);
 
-  // Virada de semana: quando o calendário entra numa nova semana, a semana
-  // anterior sai da trilha e o usuário monta o próximo caminho.
-  const weekCheckedRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (loading) return;
-    if (justResetRef.current) return;
-    const key = weekStartFor(today);
-    if (weekCheckedRef.current === key) return;
-    weekCheckedRef.current = key;
-    commit((prev) => {
-      if (!prev.week) return prev;
-      return prev.week.start === key ? prev : { ...prev, week: null };
-    });
-  }, [loading, today, commit]);
-
-  const activeHabits = useMemo(
-    () => (data.week ? data.week.habits : data.habits),
-    [data.week, data.habits]
-  );
+  const activeHabits = useMemo(() => data.habits, [data.habits]);
 
   const xpBoostActive = !!(data.xpBoostUntil && data.xpBoostUntil > Date.now());
 
@@ -297,15 +250,9 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     });
   }, [commit]);
 
-  // Registro de progresso do dia: usa a semana fixa quando ativa, com fallback
-  // para o histórico global (dias antes da semana existir).
   const todayRecord = useMemo(
-    () => {
-      const fromWeek = data.week?.progress[today];
-      if (fromWeek) return { date: today, completedHabitIds: fromWeek };
-      return data.history.find((r) => r.date === today);
-    },
-    [data.week, data.history, today]
+    () => data.history.find((r) => r.date === today),
+    [data.history, today]
   );
 
   const streakInfo = useMemo(
@@ -364,7 +311,6 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
 
   // Uma vez concluída, a tarefa fica travada no dia: nunca é desmarcada,
   // então o XP só pode ser somado uma única vez por tarefa.
-  // A mesma conclusão alimenta o histórico global e a semana fixa ativa.
   const completeHabit = useCallback(
     (id: string) => {
       commit((prev) => {
@@ -377,7 +323,7 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
           ...prev.history.filter((r) => r.date !== today),
         ];
 
-        const active = prev.week ? prev.week.habits : prev.habits;
+        const active = prev.habits;
         const nowComplete =
           active.length > 0 && active.every((h) => completedHabitIds.includes(h.id));
 
@@ -389,23 +335,12 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
         }
         if (nowComplete) xp += XP_DAY_BONUS;
 
-        // XP é fixo e acumulativo: nunca é gasto. Moedas são ganhas em
-        // recompensas da semana e gastas na Loja.
-        let cloveCoins = prev.cloveCoins;
-        if (nowComplete) cloveCoins += 5;
-
         const moodHistory =
           nowComplete && !prev.moodHistory[today]
             ? { ...prev.moodHistory, [today]: 'animated' as const }
             : prev.moodHistory;
 
-        // Semana fixa: grava o progresso do dia no plano da semana.
-        let week = prev.week;
-        if (week) {
-          week = { ...week, progress: { ...week.progress, [today]: completedHabitIds } };
-        }
-
-        return { ...prev, history, xp, cloveCoins, moodHistory, week };
+        return { ...prev, history, xp, moodHistory };
       });
     },
     [commit, today, xpBoostActive]
@@ -415,60 +350,12 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     commit((prev) => (prev.onboarded ? prev : { ...prev, onboarded: true }));
   }, [commit]);
 
-  // Monta o caminho da semana: usa as metas atuais (já editadas pelo usuário)
-  // e posiciona as recompensas em pontos fixos da trilha.
-  const startWeek = useCallback(() => {
-    commit((prev) => {
-      const start = weekStartFor(todayKey());
-      const habits = prev.habits;
-      if (habits.length === 0) return prev;
-      const rewards: WeekPlan['rewards'] = [];
-      const last = habits.length - 1;
-      // Presente no meio da trilha (quando há ao menos 2 metas)…
-      if (last >= 1) rewards.push({ afterHabitIndex: Math.floor(last / 2), reward: 'chest' as WeekReward });
-      // Poção de XP em Dobro antes da última meta…
-      if (last >= 1) rewards.push({ afterHabitIndex: last - 1, reward: 'xpPotion' as WeekReward });
-      // …e Clove Coins no fim da trilha.
-      rewards.push({ afterHabitIndex: last, reward: 'coins' as WeekReward });
-      return { ...prev, week: { start, habits, rewards, progress: {} } };
-    });
-  }, [commit]);
-
-  const clearWeek = useCallback(() => {
-    commit((prev) => (prev.week ? { ...prev, week: null } : prev));
-  }, [commit]);
-
-  // Recompensas da semana: baú dá XP + moedas; poção entra no estoque;
-  // moedas somam direto no saldo da Loja. Nada aqui gasta XP.
-  const collectWeekReward = useCallback(
-    (reward: WeekReward) => {
-      commit((prev) => {
-        switch (reward) {
-          case 'chest':
-            return {
-              ...prev,
-              xp: prev.xp + XP_PER_CHEST,
-              cloveCoins: prev.cloveCoins + COINS_PER_CHEST,
-            };
-          case 'xpPotion':
-            return { ...prev, potions: prev.potions + 1 };
-          case 'coins':
-            return { ...prev, cloveCoins: prev.cloveCoins + COINS_FOR_COIN_REWARD };
-          default:
-            return prev;
-        }
-      });
-    },
-    [commit]
-  );
-
   const buyFreeze = useCallback(() => {
     let ok = false;
     commit((prev) => {
-      if (prev.freezes >= 2 || prev.cloveCoins < FREEZE_COST) return prev;
+      if (prev.freezes >= 2 || prev.xp < 50) return prev;
       ok = true;
-      // Compras consomem Clove Coins; XP nunca é gasto.
-      return { ...prev, freezes: prev.freezes + 1, cloveCoins: prev.cloveCoins - FREEZE_COST };
+      return { ...prev, freezes: prev.freezes + 1, xp: prev.xp - 50 };
     });
     return ok;
   }, [commit]);
@@ -476,9 +363,9 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
   const buyPotion = useCallback(() => {
     let ok = false;
     commit((prev) => {
-      if (prev.cloveCoins < POTION_COST) return prev;
+      if (prev.xp < POTION_COST) return prev;
       ok = true;
-      return { ...prev, cloveCoins: prev.cloveCoins - POTION_COST, potions: prev.potions + 1 };
+      return { ...prev, xp: prev.xp - POTION_COST, potions: prev.potions + 1 };
     });
     return ok;
   }, [commit]);
@@ -543,12 +430,7 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     (key: string) => {
       commit((prev) => {
         if (prev.openedChests.includes(key)) return prev;
-        return {
-          ...prev,
-          openedChests: [...prev.openedChests, key],
-          xp: prev.xp + 25,
-          cloveCoins: prev.cloveCoins + 10,
-        };
+        return { ...prev, openedChests: [...prev.openedChests, key], xp: prev.xp + 25 };
       });
     },
     [commit]
@@ -598,8 +480,6 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     moveHabit,
     completeHabit,
     setOnboarded,
-    startWeek,
-    clearWeek,
     buyFreeze,
     buyPotion,
     usePotion,
@@ -609,7 +489,6 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     setTheme,
     isChestOpen,
     openChest,
-    collectWeekReward,
     resetAllData,
     cloveMood,
     moodStats,
