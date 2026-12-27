@@ -289,6 +289,8 @@ const styles = StyleSheet.create({
   },
   pathWrap: {
     flex: 1,
+    zIndex: 20,
+    elevation: 20,
   },
   confettiOverlay: {
     ...StyleSheet.absoluteFill,
@@ -335,12 +337,12 @@ const styles = StyleSheet.create({
   },
   mascotOverlay: {
     position: 'absolute',
-    top: 3,
+    top: 5,
     left: 0,
     right: 0,
     alignItems: 'center',
     zIndex: 20,
-    elevation: 8,
+    elevation: 20,
   },
   empty: {
     alignItems: 'center',
