@@ -69,15 +69,19 @@ export const HABIT_COLORS = [
   '#00CD9C',
 ] as const;
 
-export const XP_PER_TASK = 10;
-export const XP_DAY_BONUS = 20;
-export const XP_PER_CHEST = 25;
+export const XP_PER_TASK = 20;
+export const COINS_PER_TASK = 10;
+export const XP_DAY_BONUS = 30;
+export const COINS_DAY_BONUS = 25;
+export const XP_PER_CHEST = 50;
+export const COINS_PER_CHEST = 60;
+export const XP_WEEK_BONUS = 150;
+export const COINS_WEEK_BONUS = 150;
 export const FREEZE_COST = 50;
 export const MAX_FREEZES = 2;
 export const XP_PER_LEVEL = 100;
-export const POTION_COST = 100;
-export const FREEZE_COIN_COST = 25;
-export const POTION_COIN_COST = 40;
+export const POTION_COIN_COST = 120;
+export const FREEZE_COIN_COST = 200;
 export const POTION_DURATION_MS = 30 * 60 * 1000;
 
 export function levelFromXp(xp: number): number {

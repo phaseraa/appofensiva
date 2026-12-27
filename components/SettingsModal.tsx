@@ -641,7 +641,7 @@ function LojaTab() {
       <View style={[styles.shopCard, { backgroundColor: theme.blueSoft }]}>
         <Snowflake size={28} color={theme.blue} />
         <Text style={[styles.shopInfo, { color: theme.text }]}>
-          Bloqueio de Ofensiva · {data.freezes} de {MAX_FREEZES}
+          Escudo da Clove · {data.freezes} de {MAX_FREEZES}
         </Text>
         <Text style={[styles.shopHint, { color: theme.textMuted }]}>
           Protege sua ofensiva se você perder um dia.

@@ -11,7 +11,7 @@ import {
 import { AppState, StatusBar } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AppData, CloveMood, DayRecord, Habit, ThemeMode } from '@/lib/types';
-import { XP_DAY_BONUS, XP_PER_TASK, POTION_DURATION_MS, MAX_FREEZES, FREEZE_COIN_COST, POTION_COIN_COST } from '@/lib/types';
+import { XP_DAY_BONUS, XP_PER_TASK, XP_PER_CHEST, COINS_PER_TASK, COINS_DAY_BONUS, COINS_PER_CHEST, XP_WEEK_BONUS, COINS_WEEK_BONUS, POTION_DURATION_MS, MAX_FREEZES, FREEZE_COIN_COST, POTION_COIN_COST } from '@/lib/types';
 import { addDays, dayDiff, todayKey, weekStartKey } from '@/lib/date';
 import { moodForClosedDay, streakBeforeDate, currentCloveMood, computeMoodStats } from '@/lib/clove';
 import { darkColors, lightColors, type ThemeColors } from '@/lib/theme';
@@ -337,6 +337,7 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
           active.length > 0 && active.every((h) => completedHabitIds.includes(h.id));
 
         let xp = prev.xp;
+        // Poção 2x dobra apenas o XP da tarefa; moedas nunca dobram.
         if (xpBoostActive) {
           xp += XP_PER_TASK * 2;
         } else {
@@ -344,8 +345,7 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
         }
         if (nowComplete) xp += XP_DAY_BONUS;
 
-        const coinsGained =
-          (xpBoostActive ? XP_PER_TASK * 2 : XP_PER_TASK) + (nowComplete ? XP_DAY_BONUS : 0);
+        const coinsGained = COINS_PER_TASK + (nowComplete ? COINS_DAY_BONUS : 0);
 
         const moodHistory =
           nowComplete && !prev.moodHistory[today]
@@ -369,7 +369,8 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
   }, [commit]);
 
   // Virada de semana: se a semana ativa não é a semana de hoje, destranca
-  // (weekKey = null) para que as metas possam ser editadas e reordenadas.
+  // (weekKey = null) para que as metas possam ser editadas e reordenadas. Se
+  // a semana transcorreu 7/7 completa, paga o bônus de fechamento de semana.
   const weekRollHandledRef = useRef<string | null>(null);
   useEffect(() => {
     if (loading) return;
@@ -377,9 +378,21 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     weekRollHandledRef.current = today;
     commit((prev) => {
       if (prev.weekKey === null) return prev;
-      return prev.weekKey === weekStartKey(today)
-        ? prev
-        : { ...prev, weekKey: null };
+      if (prev.weekKey === weekStartKey(today)) return prev;
+      // Bônus de 7/7: os 7 dias da semana ativa precisam estar completos.
+      const weekDates: string[] = [];
+      for (let i = 0; i < 7; i++) weekDates.push(addDays(prev.weekKey, i));
+      const weekPerfect = weekDates.every((date) => {
+        const rec = prev.history.find((r) => r.date === date);
+        return !!rec && prev.habits.length > 0 &&
+          prev.habits.every((h) => rec.completedHabitIds.includes(h.id));
+      });
+      return {
+        ...prev,
+        weekKey: null,
+        xp: weekPerfect ? prev.xp + XP_WEEK_BONUS : prev.xp,
+        cloveCoins: weekPerfect ? prev.cloveCoins + COINS_WEEK_BONUS : prev.cloveCoins,
+      };
     });
   }, [loading, today, commit]);
 
@@ -471,7 +484,7 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     (key: string) => {
       commit((prev) => {
         if (prev.openedChests.includes(key)) return prev;
-        return { ...prev, openedChests: [...prev.openedChests, key], xp: prev.xp + 25, cloveCoins: prev.cloveCoins + 25 };
+        return { ...prev, openedChests: [...prev.openedChests, key], xp: prev.xp + XP_PER_CHEST, cloveCoins: prev.cloveCoins + COINS_PER_CHEST };
       });
     },
     [commit]

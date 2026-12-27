@@ -4,7 +4,7 @@ import LottieView from 'lottie-react-native';
 import { Sparkles, Zap } from 'lucide-react-native';
 import { useEffect, useRef } from 'react';
 import type { ThemeColors } from '@/lib/theme';
-import { XP_DAY_BONUS, XP_PER_TASK } from '@/lib/types';
+import { XP_DAY_BONUS, XP_PER_TASK, COINS_PER_TASK, COINS_DAY_BONUS } from '@/lib/types';
 import { playWinSound, stopWinSound } from '@/utils/playWinSound';
 
 interface CelebrationModalProps {
@@ -95,7 +95,7 @@ export function CelebrationModal({
 
           <Text style={[styles.detail, { color: theme.textMuted }]}>
             {taskCount} meta{taskCount !== 1 ? 's' : ''} concluída{taskCount !== 1 ? 's' : ''} ·{' '}
-            +{XP_PER_TASK} XP por tarefa · +{XP_DAY_BONUS} XP bônus do dia
+            +{XP_PER_TASK} XP · +{COINS_PER_TASK} moedas por tarefa · +{XP_DAY_BONUS} XP e +{COINS_DAY_BONUS} moedas de bônus do dia
           </Text>
 
           <Pressable
