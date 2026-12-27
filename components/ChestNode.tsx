@@ -122,7 +122,7 @@ export function ChestNode({ sway, opened, canOpen, theme, onOpen }: ChestNodePro
               ]}
               numberOfLines={2}
             >
-              {opened ? `+${XP_PER_CHEST} XP coletados` : canOpen ? `Abrir baú · +${XP_PER_CHEST} XP` : 'Baú bloqueado'}
+              {opened ? `+${XP_PER_CHEST} XP · +${XP_PER_CHEST} moedas` : canOpen ? `Abrir baú · +${XP_PER_CHEST} XP e moedas` : 'Baú bloqueado'}
             </Text>
           </View>
         </Animated.View>

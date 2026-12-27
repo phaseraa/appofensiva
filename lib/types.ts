@@ -27,6 +27,7 @@ export interface AppData {
   history: DayRecord[];
   frozenDates: string[];
   xp: number;
+  cloveCoins: number;
   freezes: number;
   openedChests: string[];
   potions: number;
@@ -73,6 +74,8 @@ export const FREEZE_COST = 50;
 export const MAX_FREEZES = 2;
 export const XP_PER_LEVEL = 100;
 export const POTION_COST = 100;
+export const FREEZE_COIN_COST = 25;
+export const POTION_COIN_COST = 40;
 export const POTION_DURATION_MS = 30 * 60 * 1000;
 
 export function levelFromXp(xp: number): number {

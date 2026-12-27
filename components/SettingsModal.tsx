@@ -5,7 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import Slider from '@react-native-community/slider';
 import { useHabitData } from '@/hooks/useHabitData';
 import { useWallpaper, WALLPAPER_OPTIONS } from '@/hooks/useWallpaperPreference';
-import { POTION_COST, POTION_DURATION_MS, FREEZE_COST, MAX_FREEZES, HABIT_COLORS, HABIT_ICONS, type Habit } from '@/lib/types';
+import { POTION_DURATION_MS, POTION_COIN_COST, FREEZE_COIN_COST, MAX_FREEZES, HABIT_COLORS, HABIT_ICONS, type Habit } from '@/lib/types';
 
 const POTION_DURATION_MIN = POTION_DURATION_MS / 60000;
 
@@ -572,12 +572,16 @@ function MetasTab() {
 
 function LojaTab() {
   const { data, theme, streak, buyFreeze, buyPotion, usePotion, xpBoostActive } = useHabitData();
-  const canBuyFreeze = data.freezes < MAX_FREEZES && data.xp >= FREEZE_COST;
-  const canBuyPotion = data.xp >= POTION_COST;
+  const canBuyFreeze = data.freezes < MAX_FREEZES && data.cloveCoins >= FREEZE_COIN_COST;
+  const canBuyPotion = data.cloveCoins >= POTION_COIN_COST;
   const canUsePotion = data.potions > 0 && !xpBoostActive;
 
   return (
     <SettingsScroll>
+      <View style={[styles.coinBalanceCard, { backgroundColor: theme.blueSoft, borderColor: theme.yellow, borderWidth: 2 }]}>
+        <Text style={{ fontSize: 26 }}>🪙</Text>
+        <Text style={[styles.coinBalanceText, { color: theme.text }]}>{data.cloveCoins} Clove Coins</Text>
+      </View>
       <Text style={[styles.section, { color: theme.textMuted }]}>Consumíveis</Text>
       <View style={[styles.shopCard, { backgroundColor: theme.blueSoft }]}>
         <Snowflake size={28} color={theme.blue} />
@@ -593,7 +597,7 @@ function LojaTab() {
           disabled={!canBuyFreeze}
         >
           <Text style={[styles.buyButtonText, { color: theme.onPrimary }]}>
-            {canBuyFreeze ? `Comprar (${FREEZE_COST} XP)` : 'XP insuficiente ou limite atingido'}
+            {canBuyFreeze ? `Comprar (${FREEZE_COIN_COST} moedas)` : 'Moedas insuficientes ou limite atingido'}
           </Text>
         </Pressable>
       </View>
@@ -618,7 +622,7 @@ function LojaTab() {
               disabled={!canBuyPotion}
             >
               <Text style={[styles.buyButtonText, { color: theme.onPrimary }]}>
-                {canBuyPotion ? `Comprar (${POTION_COST} XP)` : 'XP insuficiente'}
+                {canBuyPotion ? `Comprar (${POTION_COIN_COST} moedas)` : 'Moedas insuficientes'}
               </Text>
             </Pressable>
             <Pressable
@@ -850,6 +854,18 @@ const styles = StyleSheet.create({
     height: 36,
   },
   freezeCard: { borderRadius: 16, padding: 14, gap: 4 },
+  coinBalanceCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 16,
+    padding: 14,
+  },
+  coinBalanceText: {
+    fontFamily: 'Inter-ExtraBold',
+    fontSize: 18,
+  },
   freezeInfo: { fontFamily: 'Inter-Bold', fontSize: 14 },
   freezeHint: {
     fontFamily: 'Inter-Regular',

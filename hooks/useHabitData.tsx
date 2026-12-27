@@ -11,7 +11,7 @@ import {
 import { AppState, StatusBar } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AppData, CloveMood, DayRecord, Habit, ThemeMode } from '@/lib/types';
-import { XP_DAY_BONUS, XP_PER_TASK, POTION_COST, POTION_DURATION_MS } from '@/lib/types';
+import { XP_DAY_BONUS, XP_PER_TASK, POTION_DURATION_MS, MAX_FREEZES, FREEZE_COIN_COST, POTION_COIN_COST } from '@/lib/types';
 import { addDays, dayDiff, todayKey } from '@/lib/date';
 import { moodForClosedDay, streakBeforeDate, currentCloveMood, computeMoodStats } from '@/lib/clove';
 import { darkColors, lightColors, type ThemeColors } from '@/lib/theme';
@@ -23,6 +23,7 @@ const EMPTY_DATA: AppData = {
   history: [],
   frozenDates: [],
   xp: 0,
+  cloveCoins: 0,
   freezes: 0,
   openedChests: [],
   potions: 0,
@@ -42,6 +43,7 @@ function normalize(raw: unknown): AppData {
     history: Array.isArray(d.history) ? d.history : [],
     frozenDates: Array.isArray(d.frozenDates) ? d.frozenDates : [],
     xp: typeof d.xp === 'number' ? d.xp : 0,
+    cloveCoins: typeof d.cloveCoins === 'number' ? d.cloveCoins : 0,
     freezes: typeof d.freezes === 'number' ? d.freezes : 0,
     openedChests: Array.isArray(d.openedChests) ? d.openedChests : [],
     potions: typeof d.potions === 'number' ? d.potions : 0,
@@ -335,12 +337,15 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
         }
         if (nowComplete) xp += XP_DAY_BONUS;
 
+        const coinsGained =
+          (xpBoostActive ? XP_PER_TASK * 2 : XP_PER_TASK) + (nowComplete ? XP_DAY_BONUS : 0);
+
         const moodHistory =
           nowComplete && !prev.moodHistory[today]
             ? { ...prev.moodHistory, [today]: 'animated' as const }
             : prev.moodHistory;
 
-        return { ...prev, history, xp, moodHistory };
+        return { ...prev, history, xp, cloveCoins: prev.cloveCoins + coinsGained, moodHistory };
       });
     },
     [commit, today, xpBoostActive]
@@ -353,9 +358,13 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
   const buyFreeze = useCallback(() => {
     let ok = false;
     commit((prev) => {
-      if (prev.freezes >= 2 || prev.xp < 50) return prev;
+      if (prev.freezes >= MAX_FREEZES || prev.cloveCoins < FREEZE_COIN_COST) return prev;
       ok = true;
-      return { ...prev, freezes: prev.freezes + 1, xp: prev.xp - 50 };
+      return {
+        ...prev,
+        freezes: prev.freezes + 1,
+        cloveCoins: prev.cloveCoins - FREEZE_COIN_COST,
+      };
     });
     return ok;
   }, [commit]);
@@ -363,9 +372,13 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
   const buyPotion = useCallback(() => {
     let ok = false;
     commit((prev) => {
-      if (prev.xp < POTION_COST) return prev;
+      if (prev.cloveCoins < POTION_COIN_COST) return prev;
       ok = true;
-      return { ...prev, xp: prev.xp - POTION_COST, potions: prev.potions + 1 };
+      return {
+        ...prev,
+        cloveCoins: prev.cloveCoins - POTION_COIN_COST,
+        potions: prev.potions + 1,
+      };
     });
     return ok;
   }, [commit]);
@@ -430,7 +443,7 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     (key: string) => {
       commit((prev) => {
         if (prev.openedChests.includes(key)) return prev;
-        return { ...prev, openedChests: [...prev.openedChests, key], xp: prev.xp + 25 };
+        return { ...prev, openedChests: [...prev.openedChests, key], xp: prev.xp + 25, cloveCoins: prev.cloveCoins + 25 };
       });
     },
     [commit]

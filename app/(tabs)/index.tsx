@@ -185,7 +185,7 @@ export default function HojeScreen() {
               style={styles.rewardLottie}
             />
             <Text style={[styles.rewardTitle, { color: theme.text }]}>Presente resgatado!</Text>
-            <Text style={[styles.rewardXp, { color: theme.orange }]}>+{XP_PER_CHEST} XP bônus</Text>
+            <Text style={[styles.rewardXp, { color: theme.orange }]}>+{XP_PER_CHEST} XP · +{XP_PER_CHEST} moedas</Text>
             <Pressable
               style={[styles.rewardButton, { backgroundColor: theme.primary }]}
               onPress={() => setChestReward(false)}
