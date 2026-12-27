@@ -10,6 +10,7 @@ import { useAudioPlayer } from 'expo-audio';
 import LottieView from 'lottie-react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import meowSound from '@/assets/sounds/meow.mp3';
+import { useTabTransition } from '@/hooks/useTabTransition';
 
 const MOOD_DOT_STYLES: Record<CloveMood, string> = {
   animated: '#FF6B4A',
@@ -40,6 +41,7 @@ export default function CalendarioScreen() {
   } = useHabitData();
   const player = useAudioPlayer(meowSound);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const { transitionStyle } = useTabTransition('calendario', 1);
 
   const petClove = () => {
     try {
@@ -72,7 +74,7 @@ export default function CalendarioScreen() {
     : '';
 
   return (
-    <View style={[styles.safe, { backgroundColor: theme.background }]}>
+    <Animated.View style={[styles.safe, { backgroundColor: theme.background }, transitionStyle]}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.titleWrap}>
           <Text style={[styles.title, { color: theme.text }]}>Central da Clove</Text>
@@ -303,7 +305,7 @@ export default function CalendarioScreen() {
           </Text>
         )}
       </ScrollView>
-    </View>
+    </Animated.View>
   );
 }
 

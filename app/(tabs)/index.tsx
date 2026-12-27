@@ -5,6 +5,7 @@ import LottieView from 'lottie-react-native';
 import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
 import { Plus, Snowflake } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
+import { useTabTransition } from '@/hooks/useTabTransition';
 import { AppHeader } from '@/components/AppHeader';
 import { SettingsModal } from '@/components/SettingsModal';
 import { HabitPath, buildPathEntries } from '@/components/HabitPath';
@@ -43,6 +44,7 @@ export default function HojeScreen() {
   const [chestReward, setChestReward] = useState(false);
   const [pathHeight, setPathHeight] = useState(0);
   const { wallpaper, scrimIntensity } = useWallpaper();
+  const { transitionStyle } = useTabTransition('index', 0);
   const themeBackground = isDark ? '#131F24' : '#FFFFFF';
 
   // Quando o dia fecha (última tarefa confirmada), dispara a comemoração.
@@ -150,7 +152,7 @@ export default function HojeScreen() {
   );
 
   return (
-    <View style={[styles.safe, { backgroundColor: theme.background }]}>
+    <Animated.View style={[styles.safe, { backgroundColor: theme.background }, transitionStyle]}>
       {background}
       <View style={styles.contentLayer}>
         <AppHeader onOpenSettings={() => setSettingsOpen(true)} />
@@ -247,7 +249,7 @@ export default function HojeScreen() {
       />
 
       <OnboardingModal />
-    </View>
+    </Animated.View>
   );
 }
 

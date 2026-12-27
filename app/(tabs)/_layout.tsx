@@ -7,9 +7,11 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
+  withSequence,
 } from 'react-native-reanimated';
 import { Cat, Flame } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
+import { useTabTransition } from '@/hooks/useTabTransition';
 
 function TabIcon({
   focused,
@@ -20,7 +22,28 @@ function TabIcon({
   Icon: typeof Flame;
   color: unknown;
 }) {
-  return <Icon size={22} color={String(color)} strokeWidth={focused ? 2.5 : 2} />;
+  const pulse = useSharedValue(1);
+
+  useEffect(() => {
+    if (focused) {
+      pulse.value = withSequence(
+        withSpring(1.08, { damping: 14, stiffness: 260 }),
+        withSpring(1, { damping: 14, stiffness: 260 })
+      );
+    } else {
+      pulse.value = 1;
+    }
+  }, [focused, pulse]);
+
+  const pulseStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pulse.value }],
+  }));
+
+  return (
+    <Animated.View style={pulseStyle}>
+      <Icon size={22} color={String(color)} strokeWidth={focused ? 2.5 : 2} />
+    </Animated.View>
+  );
 }
 
 // Cápsula Liquid Glass que desliza até o ícone ativo (renderizada atrás dele).
@@ -28,7 +51,7 @@ function GlassIndicator({ activeIndex, barWidth }: { activeIndex: number; barWid
   const position = useSharedValue(activeIndex);
 
   useEffect(() => {
-    position.value = withSpring(activeIndex, { damping: 20, stiffness: 240 });
+    position.value = withSpring(activeIndex, { damping: 22, stiffness: 260 });
   }, [activeIndex, position]);
 
   const capsuleStyle = useAnimatedStyle(() => ({
