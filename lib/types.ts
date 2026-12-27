@@ -35,6 +35,8 @@ export interface AppData {
   profile: Profile;
   theme: ThemeMode;
   lastActiveDate: string | null;
+  /** Semana ativa (domingo que a inicia). Null = semana em preparação (edição liberada). */
+  weekKey: string | null;
   onboarded: boolean;
   moodHistory: Record<string, CloveMood>;
 }

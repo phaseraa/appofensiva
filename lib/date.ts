@@ -36,6 +36,14 @@ export function dayOfMonth(dateKey: string): number {
   return d;
 }
 
+// Domingo que inicia a semana da data (semanas começam no domingo, como nos rótulos).
+export function weekStartKey(dateKey: string): string {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() - dt.getDay());
+  return toDateKey(dt);
+}
+
 const MONTHS = [
   'Janeiro',
   'Fevereiro',

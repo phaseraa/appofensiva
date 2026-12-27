@@ -12,7 +12,7 @@ import { AppState, StatusBar } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AppData, CloveMood, DayRecord, Habit, ThemeMode } from '@/lib/types';
 import { XP_DAY_BONUS, XP_PER_TASK, POTION_DURATION_MS, MAX_FREEZES, FREEZE_COIN_COST, POTION_COIN_COST } from '@/lib/types';
-import { addDays, dayDiff, todayKey } from '@/lib/date';
+import { addDays, dayDiff, todayKey, weekStartKey } from '@/lib/date';
 import { moodForClosedDay, streakBeforeDate, currentCloveMood, computeMoodStats } from '@/lib/clove';
 import { darkColors, lightColors, type ThemeColors } from '@/lib/theme';
 
@@ -31,6 +31,7 @@ const EMPTY_DATA: AppData = {
   profile: { name: 'Aventureiro', avatar: '🐱', username: 'aventureiro', photoUri: null },
   theme: 'light',
   lastActiveDate: null,
+  weekKey: null,
   onboarded: false,
   moodHistory: {},
 };
@@ -59,6 +60,7 @@ function normalize(raw: unknown): AppData {
         : EMPTY_DATA.profile,
     theme: d.theme === 'dark' ? 'dark' : 'light',
     lastActiveDate: typeof d.lastActiveDate === 'string' ? d.lastActiveDate : null,
+    weekKey: typeof d.weekKey === 'string' ? d.weekKey : null,
     // Quem já usava o app (tem dados salvos) não precisa rever o onboarding.
     onboarded:
       typeof d.onboarded === 'boolean'
@@ -122,6 +124,7 @@ interface HabitContextValue {
   moveHabit: (id: string, direction: -1 | 1) => void;
   completeHabit: (id: string) => void;
   setOnboarded: () => void;
+  lockWeek: () => void;
   buyFreeze: () => boolean;
   buyPotion: () => boolean;
   usePotion: () => boolean;
@@ -132,6 +135,10 @@ interface HabitContextValue {
   isChestOpen: (key: string) => boolean;
   openChest: (key: string) => void;
   resetAllData: () => void;
+  /** Semana ativa com a trilha trancada (null = ainda em preparação/edição). */
+  weekLocked: boolean;
+  /** Chave da semana ativa; muda na virada (domingo) e libera a edição das metas. */
+  weekKey: string | null;
   cloveMood: CloveMood;
   moodStats: { animatedStreak: number; bestStreak: number; recent: { date: string; mood: CloveMood | null }[] };
 }
@@ -355,6 +362,27 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     commit((prev) => (prev.onboarded ? prev : { ...prev, onboarded: true }));
   }, [commit]);
 
+  // Tranca a semana atual: a trilha passa a ter recompensas (baú, poção 2x,
+  // moedas) e as metas ficam congeladas até a próxima virada de semana.
+  const lockWeek = useCallback(() => {
+    commit((prev) => (prev.weekKey === null ? { ...prev, weekKey: weekStartKey(todayKey()) } : prev));
+  }, [commit]);
+
+  // Virada de semana: se a semana ativa não é a semana de hoje, destranca
+  // (weekKey = null) para que as metas possam ser editadas e reordenadas.
+  const weekRollHandledRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (loading) return;
+    if (weekRollHandledRef.current === today) return;
+    weekRollHandledRef.current = today;
+    commit((prev) => {
+      if (prev.weekKey === null) return prev;
+      return prev.weekKey === weekStartKey(today)
+        ? prev
+        : { ...prev, weekKey: null };
+    });
+  }, [loading, today, commit]);
+
   const buyFreeze = useCallback(() => {
     let ok = false;
     commit((prev) => {
@@ -493,6 +521,7 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     moveHabit,
     completeHabit,
     setOnboarded,
+    lockWeek,
     buyFreeze,
     buyPotion,
     usePotion,
@@ -503,6 +532,8 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     isChestOpen,
     openChest,
     resetAllData,
+    weekLocked: data.weekKey !== null,
+    weekKey: data.weekKey,
     cloveMood,
     moodStats,
   };

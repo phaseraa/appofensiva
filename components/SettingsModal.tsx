@@ -3,6 +3,7 @@ import { Alert, Animated, Modal, Pressable, ScrollView, StyleSheet, Text, TextIn
 import { Camera, ChevronDown, ChevronUp, FlaskConical, Pencil, Plus, Snowflake, Trash2, AlertTriangle } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import Slider from '@react-native-community/slider';
+import LottieView from 'lottie-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
 import { useWallpaper, WALLPAPER_OPTIONS } from '@/hooks/useWallpaperPreference';
 import { POTION_DURATION_MS, POTION_COIN_COST, FREEZE_COIN_COST, MAX_FREEZES, HABIT_COLORS, HABIT_ICONS, type Habit } from '@/lib/types';
@@ -72,7 +73,7 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
 
           {tab === 'perfil' && <PerfilTab />}
           {tab === 'aparencia' && <AparenciaTab />}
-          {tab === 'metas' && <MetasTab />}
+          {tab === 'metas' && <MetasTab onClose={onClose} />}
           {tab === 'loja' && <LojaTab />}
 
           <View style={[styles.dangerZone, { borderColor: theme.red }]}
@@ -407,10 +408,11 @@ function AparenciaTab() {
   );
 }
 
-function MetasTab() {
-  const { data, loading, theme, addHabit, editHabit, removeHabit, moveHabit } = useHabitData();
+function MetasTab({ onClose }: { onClose: () => void }) {
+  const { data, loading, theme, addHabit, editHabit, removeHabit, moveHabit, weekLocked, weekKey, lockWeek } = useHabitData();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Habit | null>(null);
+  const [generating, setGenerating] = useState(false);
 
   const openNew = () => setDraft(emptyDraft);
   const openEdit = (habit: Habit) =>
@@ -428,8 +430,31 @@ function MetasTab() {
 
   const confirmRemove = (habit: Habit) => setPendingDelete(habit);
 
+  // Gera a trilha da semana: tranca as metas, mostra o carregamento
+  // "Criando seu caminho com a Clove..." e fecha as configurações.
+  const generateWeek = () => {
+    if (data.habits.length === 0) return;
+    lockWeek();
+    setGenerating(true);
+    setTimeout(() => {
+      setGenerating(false);
+      onClose();
+    }, 1500);
+  };
+
+  const canEdit = !weekLocked;
+
   return (
     <View style={styles.metasWrap}>
+      {generating && <GeneratingOverlay theme={theme} />}
+      {!canEdit && (
+        <View style={[styles.weekLockBanner, { backgroundColor: theme.blueSoft, borderColor: theme.border }]}
+        >
+          <Text style={[styles.weekLockText, { color: theme.textMuted }]} numberOfLines={2}>
+            Semana ativa 🔒 As metas estão trancadas até a próxima virada (domingo).
+          </Text>
+        </View>
+      )}
       <SettingsScroll extraPadding={96}>
         {loading ? null : data.habits.length === 0 ? (
           <Text style={[styles.emptyText, { color: theme.textMuted }]}>
@@ -445,36 +470,52 @@ function MetasTab() {
               <View style={styles.moveCol} pointerEvents="box-none">
                 <Pressable
                   hitSlop={6}
-                  disabled={index === 0}
+                  disabled={!canEdit || index === 0}
                   onPress={() => moveHabit(habit.id, -1)}
                 >
-                  <ChevronUp size={18} color={index === 0 ? theme.track : theme.textMuted} />
+                  <ChevronUp size={18} color={!canEdit || index === 0 ? theme.track : theme.textMuted} />
                 </Pressable>
                 <Pressable
                   hitSlop={6}
-                  disabled={index === data.habits.length - 1}
+                  disabled={!canEdit || index === data.habits.length - 1}
                   onPress={() => moveHabit(habit.id, 1)}
                 >
                   <ChevronDown
                     size={18}
-                    color={index === data.habits.length - 1 ? theme.track : theme.textMuted}
+                    color={!canEdit || index === data.habits.length - 1 ? theme.track : theme.textMuted}
                   />
                 </Pressable>
               </View>
-              <Pressable style={styles.iconButton} onPress={() => openEdit(habit)}>
-                <Pencil size={20} color={theme.blue} />
+              <Pressable
+                style={styles.iconButton}
+                disabled={!canEdit}
+                onPress={() => openEdit(habit)}
+              >
+                <Pencil size={20} color={canEdit ? theme.blue : theme.track} />
               </Pressable>
-              <Pressable style={styles.iconButton} hitSlop={6} onPress={() => confirmRemove(habit)}>
-                <Trash2 size={20} color={theme.red} />
+              <Pressable style={styles.iconButton} hitSlop={6} disabled={!canEdit} onPress={() => confirmRemove(habit)}>
+                <Trash2 size={20} color={canEdit ? theme.red : theme.track} />
               </Pressable>
             </View>
           ))
         )}
       </SettingsScroll>
 
-      <Pressable style={[styles.metasFab, { backgroundColor: theme.primary }]} onPress={openNew}>
-        <Plus size={24} color={theme.onPrimary} />
-      </Pressable>
+      {canEdit ? (
+        <Pressable style={[styles.metasFab, { backgroundColor: theme.primary }]} onPress={openNew}>
+          <Plus size={24} color={theme.onPrimary} />
+        </Pressable>
+      ) : null}
+      {canEdit && data.habits.length > 0 ? (
+        <Pressable
+          style={[styles.generateButton, { backgroundColor: theme.primary }]}
+          onPress={generateWeek}
+        >
+          <Text style={[styles.generateButtonText, { color: theme.onPrimary }]}>
+            {weekKey ? 'Regerar semana' : 'Criar caminho da semana'}
+          </Text>
+        </Pressable>
+      ) : null}
 
       <Modal visible={pendingDelete !== null} transparent animationType="fade">
         <Pressable style={[styles.modalBackdrop, { backgroundColor: theme.overlay }]} onPress={() => setPendingDelete(null)}>
@@ -566,6 +607,20 @@ function MetasTab() {
           </Pressable>
         </Pressable>
       </Modal>
+    </View>
+  );
+}
+
+function GeneratingOverlay({ theme }: { theme: ReturnType<typeof useHabitData>['theme'] }) {
+  return (
+    <View style={[styles.generatingOverlay, { backgroundColor: theme.overlay }]} pointerEvents="auto">
+      <LottieView
+        source={require('@/assets/animations/gatofundo.json')}
+        autoPlay
+        loop
+        style={styles.generatingLottie}
+      />
+      <Text style={[styles.generatingText, { color: theme.text }]}>Criando seu caminho com a Clove...</Text>
     </View>
   );
 }
@@ -948,6 +1003,61 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  generateButton: {
+    position: 'absolute',
+    left: 20,
+    bottom: 24,
+    right: 84,
+    borderRadius: 18,
+    paddingVertical: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 5,
+  },
+  generateButtonText: {
+    fontFamily: 'Inter-ExtraBold',
+    fontSize: 15,
+  },
+  weekLockBanner: {
+    marginHorizontal: 20,
+    marginTop: 4,
+    marginBottom: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  weekLockText: {
+    fontFamily: 'Inter-Bold',
+    fontSize: 12,
+    lineHeight: 16,
+    textAlign: 'center',
+  },
+  generatingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 50,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 14,
+    padding: 32,
+  },
+  generatingLottie: {
+    width: 160,
+    height: 160,
+  },
+  generatingText: {
+    fontFamily: 'Inter-ExtraBold',
+    fontSize: 17,
+    textAlign: 'center',
   },
   emptyText: {
     fontFamily: 'Inter-Regular',
