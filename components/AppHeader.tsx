@@ -9,9 +9,9 @@ import Animated, {
   withSequence,
   withSpring,
 } from 'react-native-reanimated';
-import { Settings, Flame, Zap, Star, CircleDollarSign } from 'lucide-react-native';
+import { Settings, Flame, Zap } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
-import { levelFromXp, levelProgressFromXp, XP_PER_LEVEL } from '@/lib/types';
+import { levelProgressFromXp, XP_PER_LEVEL } from '@/lib/types';
 
 const FIRE_LIT = '#FF4B4B';
 const FIRE_OUT = '#9CA3AF';
@@ -20,7 +20,6 @@ export function AppHeader({ onOpenSettings }: { onOpenSettings: () => void }) {
   const { data, streak, dayComplete, theme, isDark } = useHabitData();
   const insets = useSafeAreaInsets();
   const headerTopInset = Math.max(insets.top, 12) + 10;
-  const level = levelFromXp(data.xp);
   const xpInLevel = levelProgressFromXp(data.xp);
   const lit = dayComplete;
 
@@ -92,14 +91,6 @@ export function AppHeader({ onOpenSettings }: { onOpenSettings: () => void }) {
         <View style={[styles.statPill, glass ?? { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
           <Zap size={20} color={theme.yellow} fill={theme.yellow} />
           <Text style={[styles.statText, { color: theme.onPrimary }]}>{data.xp}</Text>
-        </View>
-        <View style={[styles.statPill, glass ?? { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
-          <CircleDollarSign size={20} color={theme.yellow} fill={theme.yellow} />
-          <Text style={[styles.statText, { color: theme.onPrimary }]}>{data.cloveCoins}</Text>
-        </View>
-        <View style={[styles.statPill, glass ?? { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
-          <Star size={20} color={theme.yellow} fill={theme.yellow} />
-          <Text style={[styles.statText, { color: theme.onPrimary }]}>{level}</Text>
         </View>
         <View style={styles.gearSpacer} />
         <Pressable onPress={onOpenSettings} hitSlop={8} style={styles.gearButton}>

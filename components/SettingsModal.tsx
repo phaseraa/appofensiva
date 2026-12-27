@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Image } from 'react-native';
 import { Camera, ChevronDown, ChevronUp, FlaskConical, Pencil, Plus, Snowflake, Trash2, AlertTriangle } from 'lucide-react-native';
+import { Feather } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import Slider from '@react-native-community/slider';
 import LottieView from 'lottie-react-native';
@@ -619,7 +620,7 @@ function LojaTab() {
   return (
     <SettingsScroll>
       <View style={[styles.coinBalanceCard, { backgroundColor: theme.blueSoft, borderColor: theme.yellow, borderWidth: 2 }]}>
-        <Text style={{ fontSize: 26 }}>🪙</Text>
+        <Feather name="dollar-sign" size={24} color="#F5A623" />
         <Text style={[styles.coinBalanceText, { color: theme.text }]}>{data.cloveCoins} Clove Coins</Text>
       </View>
       <Text style={[styles.section, { color: theme.textMuted }]}>Consumíveis</Text>
