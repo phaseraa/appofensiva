@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, ImageBackground, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import LottieView from 'lottie-react-native';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
 import { Plus, Snowflake } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
 import { AppHeader } from '@/components/AppHeader';
@@ -38,6 +38,8 @@ export default function HojeScreen() {
 
   const [pendingHabit, setPendingHabit] = useState<Habit | null>(null);
   const [celebrate, setCelebrate] = useState(false);
+  const [confettiVisible, setConfettiVisible] = useState(false);
+  const confettiTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [chestReward, setChestReward] = useState(false);
   const [pathHeight, setPathHeight] = useState(0);
   const { wallpaper, scrimIntensity } = useWallpaper();
@@ -60,6 +62,22 @@ export default function HojeScreen() {
       justCompletedRef.current = false;
     }
   }, [loading, dayComplete]);
+
+  useEffect(() => {
+    return () => {
+      if (confettiTimerRef.current) clearTimeout(confettiTimerRef.current);
+    };
+  }, []);
+
+  // Depois que o modal fecha com o dia completo, um confete suave permanece
+  // na tela Hoje por alguns segundos.
+  const handleCelebrationClose = () => {
+    setCelebrate(false);
+    if (!dayComplete) return;
+    setConfettiVisible(true);
+    if (confettiTimerRef.current) clearTimeout(confettiTimerRef.current);
+    confettiTimerRef.current = setTimeout(() => setConfettiVisible(false), 5000);
+  };
 
   const entries = useMemo(
     () =>
@@ -141,6 +159,21 @@ export default function HojeScreen() {
           <EmptyState theme={theme} />
         ) : (
           <View style={styles.pathWrap}>
+            {confettiVisible ? (
+              <Animated.View
+                pointerEvents="none"
+                entering={FadeIn.duration(400)}
+                exiting={FadeOut.duration(800)}
+                style={styles.confettiOverlay}
+              >
+                <LottieView
+                  source={require('@/assets/animations/Confetti.json')}
+                  autoPlay
+                  loop={false}
+                  style={StyleSheet.absoluteFill}
+                />
+              </Animated.View>
+            ) : null}
             <Animated.View entering={FadeIn.delay(80)} style={StyleSheet.absoluteFill}>
               <HabitPath
                 entries={entries}
@@ -206,7 +239,7 @@ export default function HojeScreen() {
 
       <CelebrationModal
         visible={celebrate}
-        onClose={() => setCelebrate(false)}
+        onClose={handleCelebrationClose}
         theme={theme}
         streak={streak}
         xpGained={activeHabits.length * XP_PER_TASK + XP_DAY_BONUS}
@@ -254,6 +287,11 @@ const styles = StyleSheet.create({
   },
   pathWrap: {
     flex: 1,
+  },
+  confettiOverlay: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 30,
+    elevation: 12,
   },
   rewardBackdrop: {
     flex: 1,
