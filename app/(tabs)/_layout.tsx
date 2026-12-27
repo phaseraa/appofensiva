@@ -20,7 +20,7 @@ function TabIcon({
 }
 
 export default function TabsLayout() {
-  const { theme } = useHabitData();
+  const { theme, isDark } = useHabitData();
 
   return (
     <Tabs
@@ -34,22 +34,38 @@ export default function TabsLayout() {
         },
         tabBarStyle: {
           position: 'absolute',
-          bottom: 14,
+          bottom: 20,
           left: 20,
           right: 20,
-          height: 64,
+          height: 68,
           paddingTop: 8,
-          paddingBottom: 8,
-          backgroundColor: theme.card,
-          borderRadius: 32,
+          paddingBottom: 10,
+          backgroundColor: 'rgba(255, 255, 255, 0.82)',
+          borderRadius: 34,
           shadowColor: '#000',
-          shadowOpacity: 0.12,
-          shadowRadius: 14,
-          shadowOffset: { width: 0, height: 5 },
-          elevation: 10,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: theme.border,
+          shadowOpacity: 0.16,
+          shadowRadius: 18,
+          shadowOffset: { width: 0, height: 6 },
+          elevation: 12,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: 'rgba(255, 255, 255, 0.65)',
         },
+        tabBarBackground: () => (
+          <View
+            style={[
+              styles.barGlass,
+              { backgroundColor: isDark ? 'rgba(31, 43, 50, 0.82)' : 'rgba(255, 255, 255, 0.82)' },
+            ]}
+          >
+            <View
+              pointerEvents="none"
+              style={[
+                styles.barSheen,
+                { borderColor: isDark ? 'rgba(255, 255, 255, 0.28)' : 'rgba(255, 255, 255, 0.75)' },
+              ]}
+            />
+          </View>
+        ),
       }}
     >
       <Tabs.Screen
@@ -75,6 +91,16 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
+  barGlass: {
+    flex: 1,
+    borderRadius: 34,
+    overflow: 'hidden',
+  },
+  barSheen: {
+    ...StyleSheet.absoluteFill,
+    borderWidth: 1,
+    borderRadius: 34,
+  },
   iconWrap: {
     width: 44,
     height: 30,
@@ -83,6 +109,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconWrapActive: {
-    backgroundColor: 'rgba(88, 204, 2, 0.14)',
+    backgroundColor: 'rgba(88, 204, 2, 0.16)',
   },
 });
