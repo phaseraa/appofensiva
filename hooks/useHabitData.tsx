@@ -127,7 +127,7 @@ interface HabitContextValue {
   lockWeek: () => void;
   buyFreeze: () => boolean;
   buyPotion: () => boolean;
-  usePotion: () => boolean;
+  activatePotion: () => boolean;
   xpBoostActive: boolean;
   setProfile: (name: string, username: string) => void;
   setProfilePhoto: (photoUri: string | null) => void;
@@ -424,7 +424,7 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     return ok;
   }, [commit]);
 
-  const usePotion = useCallback(() => {
+  const activatePotion = useCallback(() => {
     let ok = false;
     commit((prev) => {
       if (prev.potions <= 0 || (prev.xpBoostUntil && prev.xpBoostUntil > Date.now())) return prev;
@@ -537,7 +537,7 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     lockWeek,
     buyFreeze,
     buyPotion,
-    usePotion,
+    activatePotion,
     xpBoostActive,
     setProfile,
     setProfilePhoto,

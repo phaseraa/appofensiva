@@ -6,6 +6,8 @@ import * as ImagePicker from 'expo-image-picker';
 import Slider from '@react-native-community/slider';
 import LottieView from 'lottie-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
+import { playCoinSound } from '@/utils/playCoinSound';
+import { CoinBurst } from '@/components/CoinBurst';
 import { useWallpaper, WALLPAPER_OPTIONS } from '@/hooks/useWallpaperPreference';
 import { POTION_DURATION_MS, POTION_COIN_COST, FREEZE_COIN_COST, MAX_FREEZES, HABIT_COLORS, HABIT_ICONS, type Habit } from '@/lib/types';
 
@@ -612,13 +614,42 @@ function GeneratingOverlay({ theme }: { theme: ReturnType<typeof useHabitData>['
 }
 
 function LojaTab() {
-  const { data, theme, streak, buyFreeze, buyPotion, usePotion, xpBoostActive } = useHabitData();
+  const { data, theme, streak, buyFreeze, buyPotion, activatePotion, xpBoostActive } = useHabitData();
+  const [coinBurst, setCoinBurst] = useState<{ trigger: number; direction: 'spend' | 'earn' } | null>(null);
   const canBuyFreeze = data.freezes < MAX_FREEZES && data.cloveCoins >= FREEZE_COIN_COST;
   const canBuyPotion = data.cloveCoins >= POTION_COIN_COST;
   const canUsePotion = data.potions > 0 && !xpBoostActive;
 
+  const fireBurst = (direction: 'spend' | 'earn') => {
+    void playCoinSound();
+    setCoinBurst((prev) => ({ trigger: (prev?.trigger ?? 0) + 1, direction }));
+  };
+
+  const handleBuyFreeze = () => {
+    if (!canBuyFreeze) return;
+    buyFreeze();
+    fireBurst('spend');
+  };
+
+  const handleBuyPotion = () => {
+    if (!canBuyPotion) return;
+    buyPotion();
+    fireBurst('spend');
+  };
+
+  const handleUsePotion = () => {
+    if (!canUsePotion) return;
+    activatePotion();
+    fireBurst('earn');
+  };
+
   return (
     <SettingsScroll>
+      <CoinBurst
+        trigger={coinBurst?.trigger ?? 0}
+        direction={coinBurst?.direction ?? 'spend'}
+        onFinish={() => setCoinBurst(null)}
+      />
       <View style={[styles.coinBalanceCard, { backgroundColor: theme.blueSoft, borderColor: theme.yellow, borderWidth: 2 }]}>
         <Feather name="dollar-sign" size={24} color="#F5A623" />
         <Text style={[styles.coinBalanceText, { color: theme.text }]}>{data.cloveCoins} Clove Coins</Text>
@@ -634,7 +665,7 @@ function LojaTab() {
         </Text>
         <Pressable
           style={[styles.buyButton, { backgroundColor: canBuyFreeze ? theme.primary : theme.track }]}
-          onPress={buyFreeze}
+          onPress={handleBuyFreeze}
           disabled={!canBuyFreeze}
         >
           <Text style={[styles.buyButtonText, { color: theme.onPrimary }]}>
@@ -659,7 +690,7 @@ function LojaTab() {
           <View style={styles.potionRow}>
             <Pressable
               style={[styles.buyButton, styles.potionRowButton, { backgroundColor: canBuyPotion ? theme.primary : theme.track }]}
-              onPress={buyPotion}
+              onPress={handleBuyPotion}
               disabled={!canBuyPotion}
             >
               <Text style={[styles.buyButtonText, { color: theme.onPrimary }]}>
@@ -668,7 +699,7 @@ function LojaTab() {
             </Pressable>
             <Pressable
               style={[styles.buyButton, styles.potionRowButton, { backgroundColor: canUsePotion ? theme.primary : theme.track }]}
-              onPress={usePotion}
+              onPress={handleUsePotion}
               disabled={!canUsePotion}
             >
               <Text style={[styles.buyButtonText, { color: theme.onPrimary }]}>
