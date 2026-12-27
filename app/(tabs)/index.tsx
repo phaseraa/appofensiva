@@ -81,6 +81,10 @@ export default function HojeScreen() {
         ? 'worried'
         : 'idle';
 
+  const lightGradient = ['#EAF3FF', '#DCEBFB', '#CFE3F8', '#C3DCF6'] as const;
+  const darkGradient = ['#0B1026', '#1A1B3A', '#241B3D', '#2A1F4A'] as const;
+  const gradientColors: readonly [string, string, string, string] = isDark ? darkGradient : lightGradient;
+
   const background = (
     <View pointerEvents="none" style={styles.wallpaperBackground}>
       {wallpaper.source ? (
@@ -119,7 +123,13 @@ export default function HojeScreen() {
           locations={[0, 0.18, 0.82, 1]}
         />
       </ImageBackground>
-      ) : null}
+      ) : (
+        <LinearGradient
+          style={StyleSheet.absoluteFill}
+          colors={gradientColors}
+          locations={[0, 0.38, 0.72, 1]}
+        />
+      )}
     </View>
   );
 

@@ -328,21 +328,6 @@ function AparenciaTab() {
     <SettingsScroll>
       <Text style={[styles.section, { color: theme.textMuted }]}>Plano de Fundo</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.wallpaperRow}>
-        <Pressable
-          style={[
-            styles.wallpaperThumb,
-            styles.wallpaperPadrao,
-            { borderColor: theme.border },
-            wallpaper.id === 'padrao' && { borderWidth: 3, borderColor: theme.primary },
-          ]}
-          onPress={() => setWallpaper('padrao')}
-        >
-          <Text style={[styles.wallpaperPadraoText, { color: theme.textMuted }]}>Padrão</Text>
-          {wallpaper.id === 'padrao' && (
-            <Text style={[styles.wallpaperSelected, { color: theme.primary }]}>Selecionado</Text>
-          )}
-        </Pressable>
-
         {WALLPAPER_OPTIONS.map((option) => {
           const selected = wallpaper.id === option.id;
           return (
@@ -879,7 +864,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   wallpaperRow: { flexDirection: 'row', gap: 10, paddingRight: 16, alignItems: 'center' },
-  wallpaperPadrao: { backgroundColor: '#8899AA33', gap: 6 },
   wallpaperPadraoText: {
     fontFamily: 'Inter-Bold',
     fontSize: 13,
