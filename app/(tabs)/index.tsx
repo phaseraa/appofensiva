@@ -3,11 +3,9 @@ import { Image, ImageBackground, Modal, Platform, Pressable, StyleSheet, Text, V
 import { LinearGradient } from 'expo-linear-gradient';
 import LottieView from 'lottie-react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
-import { useRouter } from 'expo-router';
 import { Plus, Snowflake } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
 import { AppHeader } from '@/components/AppHeader';
-import { CloveMoodBadge } from '@/components/CloveMoodBadge';
 import { SettingsModal } from '@/components/SettingsModal';
 import { HabitPath, buildPathEntries } from '@/components/HabitPath';
 import { CatMascot, type CatMood } from '@/components/CatMascot';
@@ -37,7 +35,7 @@ export default function HojeScreen() {
     cloveMood,
   } = useHabitData();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const router = useRouter();
+
   const [pendingHabit, setPendingHabit] = useState<Habit | null>(null);
   const [celebrate, setCelebrate] = useState(false);
   const [chestReward, setChestReward] = useState(false);
@@ -137,14 +135,7 @@ export default function HojeScreen() {
     <View style={[styles.safe, { backgroundColor: theme.background }]}>
       {background}
       <View style={styles.contentLayer}>
-        <AppHeader
-          onOpenSettings={() => setSettingsOpen(true)}
-          topSlot={
-            <View style={styles.headerPill}>
-              <CloveMoodBadge onPress={() => router.navigate('/(tabs)/calendario')} />
-            </View>
-          }
-        />
+        <AppHeader onOpenSettings={() => setSettingsOpen(true)} />
 
         {loading ? null : activeHabits.length === 0 ? (
           <EmptyState theme={theme} />
@@ -259,9 +250,6 @@ const styles = StyleSheet.create({
     flex: 1,
     zIndex: 2,
     elevation: 2,
-  },
-  headerPill: {
-    alignItems: 'flex-start',
   },
   pathWrap: {
     flex: 1,

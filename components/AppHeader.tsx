@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import Animated, {
@@ -15,7 +15,7 @@ import { levelFromXp, levelProgressFromXp, XP_PER_LEVEL } from '@/lib/types';
 const FIRE_LIT = '#FF4B4B';
 const FIRE_OUT = '#9CA3AF';
 
-export function AppHeader({ onOpenSettings, topSlot }: { onOpenSettings: () => void; topSlot?: ReactNode }) {
+export function AppHeader({ onOpenSettings }: { onOpenSettings: () => void }) {
   const { data, streak, dayComplete, theme, isDark } = useHabitData();
   const level = levelFromXp(data.xp);
   const xpInLevel = levelProgressFromXp(data.xp);
@@ -67,12 +67,6 @@ export function AppHeader({ onOpenSettings, topSlot }: { onOpenSettings: () => v
           style={[StyleSheet.absoluteFill, styles.glassFill, { borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }]}
         />
       )}
-      <View style={[styles.topRow, glass && { backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', alignSelf: 'flex-end' }]}>
-        <Pressable onPress={onOpenSettings} hitSlop={8} style={styles.gearButton}>
-          <Settings size={26} color={theme.text} />
-        </Pressable>
-      </View>
-      {topSlot}
       <View style={styles.statsRow}>
         <View style={[styles.statPill, glass ?? { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
           <Animated.View style={lit && fireStyle}>
@@ -104,6 +98,10 @@ export function AppHeader({ onOpenSettings, topSlot }: { onOpenSettings: () => v
           <Star size={20} color={theme.yellow} fill={theme.yellow} />
           <Text style={[styles.statText, { color: theme.onPrimary }]}>{level}</Text>
         </View>
+        <View style={styles.gearSpacer} />
+        <Pressable onPress={onOpenSettings} hitSlop={8} style={styles.gearButton}>
+          <Settings size={24} color={theme.text} />
+        </Pressable>
       </View>
       <View style={styles.levelTrack}>
         <View
@@ -120,8 +118,8 @@ export function AppHeader({ onOpenSettings, topSlot }: { onOpenSettings: () => v
 const styles = StyleSheet.create({
   header: {
     paddingHorizontal: 16,
-    paddingTop: 52,
-    paddingBottom: 14,
+    paddingTop: 8,
+    paddingBottom: 12,
     zIndex: 10,
     overflow: 'hidden',
     backgroundColor: 'rgba(255,255,255,0.10)',
@@ -131,19 +129,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.35)',
   },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
+  gearSpacer: {
+    flex: 1,
   },
   statsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginTop: 10,
-  },
-  topSlot: {
-    marginTop: 8,
+    marginTop: 0,
   },
   statPill: {
     flexDirection: 'row',
