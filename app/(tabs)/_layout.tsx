@@ -2,7 +2,7 @@ import { Tabs } from 'expo-router';
 import { Platform, View, StyleSheet } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Flame, CalendarDays } from 'lucide-react-native';
+import { Cat, Flame } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
 
 function TabIcon({
@@ -47,11 +47,11 @@ export default function TabsLayout() {
         tabBarStyle: {
           position: 'absolute',
           bottom: 20,
-          left: 20,
-          right: 20,
-          height: 72,
-          paddingTop: 8,
-          paddingBottom: 12,
+          left: 24,
+          right: 24,
+          height: 64,
+          paddingTop: 10,
+          paddingBottom: 10,
           backgroundColor: 'transparent',
           borderRadius: 34,
           shadowColor: '#000',
@@ -82,6 +82,7 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: 'Hoje',
+          tabBarLabelStyle: { display: 'none' },
           tabBarIcon: ({ focused, color }) => (
             <TabIcon focused={focused} Icon={Flame} color={color} />
           ),
@@ -91,8 +92,9 @@ export default function TabsLayout() {
         name="calendario"
         options={{
           title: 'Calendário',
+          tabBarLabelStyle: { display: 'none' },
           tabBarIcon: ({ focused, color }) => (
-            <TabIcon focused={focused} Icon={CalendarDays} color={color} />
+            <TabIcon focused={focused} Icon={Cat} color={color} />
           ),
         }}
       />
@@ -111,9 +113,9 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.28)',
   },
   iconWrap: {
-    width: 44,
-    height: 30,
-    borderRadius: 15,
+    width: 48,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
