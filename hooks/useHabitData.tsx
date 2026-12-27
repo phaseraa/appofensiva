@@ -13,6 +13,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AppData, CloveMood, DayRecord, Habit, ThemeMode } from '@/lib/types';
 import { XP_DAY_BONUS, XP_PER_TASK, XP_PER_CHEST, COINS_PER_TASK, COINS_DAY_BONUS, COINS_PER_CHEST, XP_WEEK_BONUS, COINS_WEEK_BONUS, POTION_DURATION_MS, MAX_FREEZES, FREEZE_COIN_COST, POTION_COIN_COST } from '@/lib/types';
 import { addDays, dayDiff, todayKey, weekStartKey } from '@/lib/date';
+import { iconKeyFor, preloadTaskMedia, COLOR_TO_NAME } from '@/lib/taskMedia';
 import { moodForClosedDay, streakBeforeDate, currentCloveMood, computeMoodStats } from '@/lib/clove';
 import { darkColors, lightColors, type ThemeColors } from '@/lib/theme';
 
@@ -40,7 +41,20 @@ function normalize(raw: unknown): AppData {
   if (!raw || typeof raw !== 'object') return EMPTY_DATA;
   const d = raw as Partial<AppData>;
   return {
-    habits: Array.isArray(d.habits) ? d.habits : [],
+    habits: Array.isArray(d.habits)
+      ? d.habits.map((h, i) => {
+          const habit = (h ?? {}) as Partial<Habit>;
+          return {
+            id: typeof habit.id === 'string' ? habit.id : `${Date.now()}-m${i}`,
+            name: String(habit.name ?? 'Meta'),
+            // Tarefas salvas com emoji migram para a chave do PNG; cor
+            // ausente/inválida cai no azul. Nada de progresso se perde.
+            icon: iconKeyFor(habit.icon),
+            color: COLOR_TO_NAME[habit.color ?? ''] ? habit.color! : '#1CB0F6',
+            createdAt: String(habit.createdAt ?? todayKey()),
+          };
+        })
+      : [],
     history: Array.isArray(d.history) ? d.history : [],
     frozenDates: Array.isArray(d.frozenDates) ? d.frozenDates : [],
     xp: typeof d.xp === 'number' ? d.xp : 0,
@@ -158,6 +172,11 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
   // Após um reset completo, ignora a próxima execução das rotinas de virada
   // (evita que o estado zerado dispare regras de dia perdido / onboarding).
   const justResetRef = useRef(false);
+
+  // Pré-carrega os PNGs de botões e ícones no arranque (sem piscar no toque).
+  useEffect(() => {
+    preloadTaskMedia();
+  }, []);
 
   useEffect(() => {
     (async () => {

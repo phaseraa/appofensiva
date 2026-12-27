@@ -26,6 +26,7 @@ import { Check, ChevronDown } from 'lucide-react-native';
 import Svg, { Path } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { playTabSound } from '@/utils/playTabSound';
+import { buttonSources, iconSource } from '@/lib/taskMedia';
 import type { ThemeColors } from '@/lib/theme';
 import { ChestNode } from './ChestNode';
 
@@ -34,31 +35,6 @@ interface PathItem {
   habit: { id: string; name: string; icon: string; color: string };
   done: boolean;
 }
-
-type TrailVariant = 'atual' | 'bloqueada' | 'concluida' | 'concluida_check';
-
-// Botões da trilha: PNGs reais (normal/apertado). O ícone da tarefa NUNCA vai
-// embutido no PNG — é renderizado em camada absoluta por cima do <Image />.
-// As variantes "concluida_check" ficam mapeadas mas não são usadas: o check
-// do PNG ficaria escondido atrás do ícone da tarefa.
-const TRAIL_BUTTON_SOURCES: Record<TrailVariant, { normal: number; pressed: number }> = {
-  atual: {
-    normal: require('@/assets/botoes/atual_normal.png'),
-    pressed: require('@/assets/botoes/atual_apertado.png'),
-  },
-  bloqueada: {
-    normal: require('@/assets/botoes/bloqueada_normal.png'),
-    pressed: require('@/assets/botoes/bloqueada_apertado.png'),
-  },
-  concluida: {
-    normal: require('@/assets/botoes/concluida_normal.png'),
-    pressed: require('@/assets/botoes/concluida_apertado.png'),
-  },
-  concluida_check: {
-    normal: require('@/assets/botoes/concluida_check_normal.png'),
-    pressed: require('@/assets/botoes/concluida_check_apertado.png'),
-  },
-};
 
 interface ChestItem {
   type: 'chest';
@@ -208,6 +184,7 @@ export function HabitPath({
                 <PathNode
                   name={entry.habit.name}
                   icon={entry.habit.icon}
+                  color={entry.habit.color}
                   done={entry.done}
                   sway={sway}
                   tooltipVisible={activeTooltipId === entry.habit.id}
@@ -302,6 +279,7 @@ function ScrollHint({ theme, onPress }: { theme: ThemeColors; onPress: () => voi
 function PathNode({
   name,
   icon,
+  color,
   done,
   sway,
   tooltipVisible,
@@ -309,6 +287,7 @@ function PathNode({
 }: {
   name: string;
   icon: string;
+  color: string;
   done: boolean;
   sway: number;
   tooltipVisible: boolean;
@@ -387,10 +366,8 @@ function PathNode({
     transform: [{ scale: checkScale }],
   };
 
-  // Variante do PNG: concluída usa "concluida" (SEM check embutido — o check
-  // do PNG ficaria atrás do ícone). Bloqueada não é usada na trilha de hoje.
-  const variant: TrailVariant = done ? 'concluida' : 'atual';
-  const sources = TRAIL_BUTTON_SOURCES[variant];
+  // Cor do botão: a escolhida na meta (dados antigos caem no azul).
+  const sources = buttonSources(color);
 
   const handlePressIn = () => {
     setPressed(true);
@@ -430,16 +407,27 @@ function PathNode({
           <RNAnimated.View
             style={[styles.button, { transform: [{ scale: pressScale }, { translateY: pressY }] }]}
           >
+            {/* Ambas as faces pré-montadas com troca de opacidade: sem piscar. */}
             <Image
-              source={pressed ? sources.pressed : sources.normal}
+              source={sources.normal}
               style={styles.buttonImage}
               resizeMode="contain"
+            />
+            <Image
+              source={sources.pressed}
+              style={[styles.buttonImage, styles.faceOverlay, { opacity: pressed ? 1 : 0 }]}
+              resizeMode="contain"
+              pointerEvents="none"
             />
             {done && (
               <RNAnimated.View pointerEvents="none" style={[styles.ripple, rippleStyle]} />
             )}
             <View pointerEvents="none" style={styles.buttonOverlay}>
-              <Text style={styles.nodeIcon}>{icon}</Text>
+              <Image
+                source={iconSource(icon)}
+                style={pressed ? styles.nodeIconPressed : styles.nodeIcon}
+                resizeMode="contain"
+              />
             </View>
             {done && (
               <RNAnimated.View pointerEvents="none" style={checkStyle}>
@@ -541,8 +529,19 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.90)',
   },
   nodeIcon: {
-    fontSize: 34,
-    transform: [{ translateY: -2 }],
+    width: NODE * 0.6,
+    height: NODE * 0.6,
+    transform: [{ translateY: -NODE * 0.015 }],
+  },
+  nodeIconPressed: {
+    width: NODE * 0.6,
+    height: NODE * 0.6,
+    transform: [{ translateY: -NODE * 0.015 + NODE * 0.05 }],
+  },
+  faceOverlay: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
   },
   tooltip: {
     position: 'absolute',
