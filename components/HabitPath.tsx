@@ -38,6 +38,8 @@ type TrailVariant = 'atual' | 'bloqueada' | 'concluida' | 'concluida_check';
 
 // Botões da trilha: PNGs reais (normal/apertado). O ícone da tarefa NUNCA vai
 // embutido no PNG — é renderizado em camada absoluta por cima do <Image />.
+// As variantes "concluida_check" ficam mapeadas mas não são usadas: o check
+// do PNG ficaria escondido atrás do ícone da tarefa.
 const TRAIL_BUTTON_SOURCES: Record<TrailVariant, { normal: number; pressed: number }> = {
   atual: {
     normal: require('@/assets/botoes/atual_normal.png'),
@@ -107,6 +109,36 @@ export function HabitPath({
 }: HabitPathProps) {
   const listRef = useRef<ScrollViewInstance | null>(null);
   const [showDownHint, setShowDownHint] = useState(false);
+  const [activeTooltipId, setActiveTooltipId] = useState<string | null>(null);
+  const tooltipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearTooltipTimer = () => {
+    if (tooltipTimer.current !== null) {
+      clearTimeout(tooltipTimer.current);
+      tooltipTimer.current = null;
+    }
+  };
+
+  const showTooltip = (id: string) => {
+    clearTooltipTimer();
+    setActiveTooltipId(id);
+    tooltipTimer.current = setTimeout(() => {
+      tooltipTimer.current = null;
+      setActiveTooltipId(null);
+    }, 1200);
+  };
+
+  useEffect(() => clearTooltipTimer, []);
+
+  // Balão some imediatamente quando a tarefa tocada é concluída.
+  useEffect(() => {
+    if (!activeTooltipId) return;
+    const entry = entries.find((e) => e.type === 'habit' && e.habit.id === activeTooltipId);
+    if (entry && entry.type === 'habit' && entry.done) {
+      clearTooltipTimer();
+      setActiveTooltipId(null);
+    }
+  }, [entries, activeTooltipId]);
 
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentSize, contentOffset, layoutMeasurement } = e.nativeEvent;
@@ -168,9 +200,12 @@ export function HabitPath({
                   icon={entry.habit.icon}
                   done={entry.done}
                   sway={sway}
-                  theme={theme}
-                  isDark={isDark}
-                  onPress={() => !entry.done && requestComplete(entry.habit.id)}
+                  tooltipVisible={activeTooltipId === entry.habit.id}
+                  onPress={() => {
+                    if (entry.done) return;
+                    showTooltip(entry.habit.id);
+                    requestComplete(entry.habit.id);
+                  }}
                 />
               </View>
             </View>
@@ -258,20 +293,41 @@ function PathNode({
   icon,
   done,
   sway,
-  theme,
-  isDark,
+  tooltipVisible,
   onPress,
 }: {
   name: string;
   icon: string;
   done: boolean;
   sway: number;
-  theme: ThemeColors;
-  isDark: boolean;
+  tooltipVisible: boolean;
   onPress: () => void;
 }) {
   const scale = useSharedValue(1);
   const [pressed, setPressed] = useState(false);
+
+  // Balão temporário (Liquid Glass) com o nome da tarefa.
+  const tooltipOpacity = useRef(new RNAnimated.Value(0)).current;
+  const tooltipScale = useRef(new RNAnimated.Value(0.9)).current;
+  const tooltipY = useRef(new RNAnimated.Value(4)).current;
+
+  useEffect(() => {
+    if (tooltipVisible) {
+      RNAnimated.parallel([
+        RNAnimated.timing(tooltipOpacity, {
+          toValue: 1,
+          duration: 140,
+          useNativeDriver: true,
+        }),
+        RNAnimated.parallel([
+          RNAnimated.spring(tooltipScale, { toValue: 1, friction: 5, useNativeDriver: true }),
+          RNAnimated.spring(tooltipY, { toValue: 0, friction: 5, useNativeDriver: true }),
+        ]),
+      ]).start();
+    } else {
+      RNAnimated.timing(tooltipOpacity, { toValue: 0, duration: 120, useNativeDriver: true }).start();
+    }
+  }, [tooltipVisible, tooltipOpacity, tooltipScale, tooltipY]);
 
   // Press via RN Animated (useNativeDriver): afunda no toque, rebote na solta.
   const pressScale = useRef(new RNAnimated.Value(1)).current;
@@ -320,9 +376,9 @@ function PathNode({
     transform: [{ scale: checkScale }],
   };
 
-  // Variante do PNG: concluída usa a versão com check (estado confirmado do
-  // dia); não concluída é "atual". Bloqueada não é usada na trilha de hoje.
-  const variant: TrailVariant = done ? 'concluida_check' : 'atual';
+  // Variante do PNG: concluída usa "concluida" (SEM check embutido — o check
+  // do PNG ficaria atrás do ícone). Bloqueada não é usada na trilha de hoje.
+  const variant: TrailVariant = done ? 'concluida' : 'atual';
   const sources = TRAIL_BUTTON_SOURCES[variant];
 
   const handlePressIn = () => {
@@ -373,32 +429,28 @@ function PathNode({
             )}
             <View pointerEvents="none" style={styles.buttonOverlay}>
               <Text style={styles.nodeIcon}>{icon}</Text>
-              {done && (
-                <RNAnimated.View pointerEvents="none" style={checkStyle}>
-                  <View style={styles.checkBadge}>
-                    <Check size={20} color="#FFFFFF" strokeWidth={3.5} />
-                  </View>
-                </RNAnimated.View>
-              )}
             </View>
+            {done && (
+              <RNAnimated.View pointerEvents="none" style={checkStyle}>
+                <View style={styles.checkBadge}>
+                  <Check size={16} color="#FFFFFF" strokeWidth={3.5} />
+                </View>
+              </RNAnimated.View>
+            )}
           </RNAnimated.View>
-          <View
+          <RNAnimated.View
+            pointerEvents="none"
             style={[
-              styles.pill,
-              done && { backgroundColor: 'rgba(255,200,0,0.30)', borderColor: 'rgba(255,255,255,0.40)' },
+              styles.tooltip,
+              { opacity: tooltipOpacity, transform: [{ scale: tooltipScale }, { translateY: tooltipY }] },
             ]}
           >
-            <Text
-              style={[
-                styles.pillText,
-                { color: theme.text },
-                done && { color: isDark ? '#FFE9A6' : '#7A5C00' },
-              ]}
-              numberOfLines={2}
-            >
-              {name}
-            </Text>
-          </View>
+            <View style={styles.tooltipCard}>
+              <Text style={styles.tooltipText} numberOfLines={2}>
+                {name}
+              </Text>
+            </View>
+          </RNAnimated.View>
         </Animated.View>
       </Pressable>
     </View>
@@ -467,17 +519,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkBadge: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: 'rgba(255,255,255,0.28)',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
-  },
   ripple: {
     position: 'absolute',
     left: 0,
@@ -490,24 +531,47 @@ const styles = StyleSheet.create({
   },
   nodeIcon: {
     fontSize: 34,
+    transform: [{ translateY: -2 }],
   },
-  pill: {
-    marginTop: 10,
-    minHeight: 30,
+  tooltip: {
+    position: 'absolute',
+    top: -46,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  tooltipCard: {
     maxWidth: 150,
-    paddingHorizontal: 14,
-    paddingVertical: 5,
-    borderRadius: 15,
-    borderWidth: 1,
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    borderColor: 'rgba(255,255,255,0.32)',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 16,
+    borderWidth: 1.2,
+    backgroundColor: 'rgba(255,255,255,0.72)',
+    borderColor: 'rgba(255,255,255,0.85)',
+    shadowColor: '#000000',
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 5,
+  },
+  tooltipText: {
+    fontFamily: 'Inter-Bold',
+    fontSize: 12,
+    lineHeight: 16,
+    textAlign: 'center',
+    color: '#1F2937',
+  },
+  checkBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: 4,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#58CC02',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  pillText: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 13,
-    lineHeight: 17,
-    textAlign: 'center',
   },
 });
