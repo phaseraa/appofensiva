@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, ScrollView } from 'react-native';
-import { Flame, Snowflake, Zap, Star, Target, CircleDollarSign, Trophy } from 'lucide-react-native';
+import { Flame, Shield, Snowflake, Zap, Star, Target, CircleDollarSign, Trophy } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
 import { todayKey, weekdayShort } from '@/lib/date';
 import { MOOD_LABELS } from '@/lib/clove';
@@ -38,6 +39,7 @@ export default function CalendarioScreen() {
     activeHabits,
   } = useHabitData();
   const player = useAudioPlayer(meowSound);
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
 
   const petClove = () => {
     try {
@@ -61,6 +63,13 @@ export default function CalendarioScreen() {
       : { title: 'Dia em aberto', sub: `${completedCount}/${activeHabits.length} metas feitas — dá tempo!`, color: theme.blue, icon: 'target' as const };
 
   const last7 = moodStats.recent;
+  const selectedInfo = selectedDay ? last7.find((r) => r.date === selectedDay) : null;
+  const selectedShielded = selectedInfo ? data.frozenDates.includes(selectedInfo.date) && !selectedInfo.mood : false;
+  const selectedDateLabel = selectedInfo
+    ? selectedInfo.date === today
+      ? 'Hoje'
+      : weekdayShort(selectedInfo.date)
+    : '';
 
   return (
     <View style={[styles.safe, { backgroundColor: theme.background }]}>
@@ -154,18 +163,36 @@ export default function CalendarioScreen() {
             {last7.map((r, i) => {
               const isToday = r.date === today;
               const animated = r.mood === 'animated';
+              const shielded = data.frozenDates.includes(r.date) && !r.mood;
               return (
-                <View key={r.date} style={styles.weekDay}>
-                  <View
-                    style={[
-                      styles.weekDot,
-                      { backgroundColor: r.mood ? MOOD_DOT_STYLES[r.mood] : theme.track },
-                      animated && { backgroundColor: theme.orange },
-                      isToday && { borderWidth: 2, borderColor: theme.primary },
-                    ]}
-                  >
-                    {animated && <Flame size={12} color="#FFFFFF" fill="#FFFFFF" />}
-                  </View>
+                <Pressable
+                  key={r.date}
+                  hitSlop={6}
+                  onPress={() => setSelectedDay(selectedDay === r.date ? null : r.date)}
+                  style={styles.weekDay}
+                >
+                  {shielded ? (
+                    <View
+                      style={[
+                        styles.weekPill,
+                        { backgroundColor: theme.blueSoft, borderColor: theme.blue },
+                        isToday && { borderWidth: 2 },
+                      ]}
+                    >
+                      <Shield size={14} color={theme.blue} fill={theme.blue} />
+                    </View>
+                  ) : (
+                    <View
+                      style={[
+                        styles.weekDot,
+                        { backgroundColor: r.mood ? MOOD_DOT_STYLES[r.mood] : theme.track },
+                        animated && { backgroundColor: theme.orange },
+                        isToday && { borderWidth: 2, borderColor: theme.primary },
+                      ]}
+                    >
+                      {animated && <Flame size={12} color="#FFFFFF" fill="#FFFFFF" />}
+                    </View>
+                  )}
                   <Text
                     style={[
                       styles.weekLabel,
@@ -175,10 +202,20 @@ export default function CalendarioScreen() {
                   >
                     {i === 6 ? 'Hoje' : weekdayShort(r.date)}
                   </Text>
-                </View>
+                </Pressable>
               );
             })}
           </View>
+
+          {selectedInfo && (
+            <Text style={[styles.dayNote, { color: theme.textMuted }]}>
+              {selectedShielded
+                ? `${selectedDateLabel}: o Escudo da Clove protegeu sua ofensiva neste dia.`
+                : selectedInfo.mood
+                  ? `${selectedDateLabel}: Clove ficou ${MOOD_LABELS[selectedInfo.mood].toLowerCase()}.`
+                  : `${selectedDateLabel}: dia registrado pela Clove.`}
+            </Text>
+          )}
         </View>
 
         {/* Resumo compacto: XP, moedas, recorde */}
@@ -414,6 +451,21 @@ const styles = StyleSheet.create({
   weekDay: {
     alignItems: 'center',
     gap: 4,
+  },
+  weekPill: {
+    width: 30,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayNote: {
+    fontFamily: 'Inter-Regular',
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 10,
+    textAlign: 'center',
   },
   weekDot: {
     width: 26,
