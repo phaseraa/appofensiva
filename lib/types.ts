@@ -41,23 +41,25 @@ export interface AppData {
   moodHistory: Record<string, CloveMood>;
 }
 
+// Chaves dos ícones (PNGs em assets/icones_final); emojis antigos são
+// convertidos na carga dos dados (iconKeyFor).
 export const HABIT_ICONS = [
-  '💧',
-  '🏋️',
-  '📚',
-  '🧘',
-  '🥗',
-  '😴',
-  '🚶',
-  '✍️',
-  '🎸',
-  '🦷',
-  '💊',
-  '🌞',
-  '💻',
-  '🏠',
-  '🎨',
-  '🏃',
+  'agua',
+  'academia',
+  'leitura',
+  'meditacao',
+  'salada',
+  'dormir',
+  'caminhada',
+  'escrever',
+  'musica',
+  'dentes',
+  'remedio',
+  'sol',
+  'computador',
+  'casa',
+  'arte',
+  'corrida',
 ] as const;
 
 export const HABIT_COLORS = [

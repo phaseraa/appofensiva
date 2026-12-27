@@ -13,6 +13,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AppData, CloveMood, DayRecord, Habit, ThemeMode } from '@/lib/types';
 import { XP_DAY_BONUS, XP_PER_TASK, XP_PER_CHEST, COINS_PER_TASK, COINS_DAY_BONUS, COINS_PER_CHEST, XP_WEEK_BONUS, COINS_WEEK_BONUS, POTION_DURATION_MS, MAX_FREEZES, FREEZE_COIN_COST, POTION_COIN_COST } from '@/lib/types';
 import { addDays, dayDiff, todayKey, weekStartKey } from '@/lib/date';
+import { COLOR_TO_NAME, iconKeyFor } from '@/lib/habitAssets';
 import { moodForClosedDay, streakBeforeDate, currentCloveMood, computeMoodStats } from '@/lib/clove';
 import { darkColors, lightColors, type ThemeColors } from '@/lib/theme';
 
@@ -40,7 +41,15 @@ function normalize(raw: unknown): AppData {
   if (!raw || typeof raw !== 'object') return EMPTY_DATA;
   const d = raw as Partial<AppData>;
   return {
-    habits: Array.isArray(d.habits) ? d.habits : [],
+    habits: Array.isArray(d.habits)
+      ? d.habits.map((h) => ({
+          ...h,
+          // Tarefas salvas com emoji migram para a chave do PNG sem perder id,
+          // progresso ou histórico; cor inexistente/inválida cai no azul.
+          icon: iconKeyFor(String(h.icon ?? 'agua')),
+          color: COLOR_TO_NAME[h.color] ? h.color : '#1CB0F6',
+        }))
+      : [],
     history: Array.isArray(d.history) ? d.history : [],
     frozenDates: Array.isArray(d.frozenDates) ? d.frozenDates : [],
     xp: typeof d.xp === 'number' ? d.xp : 0,
