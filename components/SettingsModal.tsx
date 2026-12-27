@@ -7,7 +7,6 @@ import LottieView from 'lottie-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
 import { useWallpaper, WALLPAPER_OPTIONS } from '@/hooks/useWallpaperPreference';
 import { HABIT_COLORS, HABIT_ICONS, type Habit } from '@/lib/types';
-import { iconSource } from '@/lib/habitAssets';
 
 type SettingsTab = 'perfil' | 'aparencia' | 'metas';
 
@@ -441,7 +440,7 @@ function MetasTab({ onClose }: { onClose: () => void }) {
           data.habits.map((habit, index) => (
             <View key={habit.id} style={[styles.metasCard, { backgroundColor: theme.cardAlt, borderColor: theme.border }]}>
               <View style={[styles.iconWrap, { backgroundColor: `${habit.color}22` }]}>
-                <Image source={iconSource(habit.icon)} style={styles.iconImage} resizeMode="contain" />
+                <Text style={styles.iconText}>{habit.icon}</Text>
               </View>
               <Text style={[styles.metasCardName, { color: theme.text }]}>{habit.name}</Text>
               <View style={styles.moveCol} pointerEvents="box-none">
@@ -551,7 +550,7 @@ function MetasTab({ onClose }: { onClose: () => void }) {
                       ]}
                       onPress={() => setDraft({ ...draft, icon })}
                     >
-                      <Image source={iconSource(icon)} style={styles.optionIcon} resizeMode="contain" />
+                      <Text style={styles.optionText}>{icon}</Text>
                     </Pressable>
                   ))}
                 </View>
@@ -823,7 +822,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconImage: { width: 30, height: 30 },
+  iconText: { fontSize: 22 },
   metasCardName: {
     flex: 1,
     fontFamily: 'Inter-SemiBold',
@@ -948,10 +947,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   optionText: { fontSize: 20 },
-  optionIcon: {
-    width: '75%',
-    height: '75%',
-  },
   colorRow: { flexDirection: 'row', gap: 12, marginBottom: 20 },
   colorDot: { width: 36, height: 36, borderRadius: 18 },
   modalActions: { flexDirection: 'row', gap: 12 },

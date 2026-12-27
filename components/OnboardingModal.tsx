@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View, Image } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import LottieView from 'lottie-react-native';
 import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { Check, Flame, Trash2 } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
 import { HABIT_COLORS, HABIT_ICONS, XP_PER_TASK, XP_DAY_BONUS } from '@/lib/types';
-import { iconSource } from '@/lib/habitAssets';
 
 const SLIDES = [
   { icon: '🔥', title: 'Bem-vindo(a)!', parts: [{ text: 'Aqui você cria ', hot: false }, { text: 'metas diárias', hot: true }, { text: ' e as marca como concluídas para manter sua chama acesa.', hot: false }] },
@@ -111,7 +110,7 @@ export function OnboardingModal() {
                 style={[styles.iconPicker, { backgroundColor: `${theme.primary}22` }]}
                 onPress={() => setIconIndex((i) => (i + 1) % HABIT_ICONS.length)}
               >
-                <Image source={iconSource(icon)} style={styles.iconPickerImage} resizeMode="contain" />
+                <Text style={styles.iconPickerText}>{icon}</Text>
               </Pressable>
               <TextInput
                 style={[styles.nameInput, { color: theme.text }]}
@@ -139,7 +138,7 @@ export function OnboardingModal() {
                     style={[styles.habitRow, { backgroundColor: theme.card, borderColor: theme.border }]}
                   >
                     <View style={[styles.habitIcon, { backgroundColor: `${h.color}22` }]}>
-                      <Image source={iconSource(h.icon)} style={styles.habitIconImage} resizeMode="contain" />
+                      <Text style={styles.habitIconText}>{h.icon}</Text>
                     </View>
                     <Text style={[styles.habitName, { color: theme.text }]} numberOfLines={1}>
                       {h.name}
@@ -291,10 +290,6 @@ const styles = StyleSheet.create({
   iconPickerText: {
     fontSize: 26,
   },
-  iconPickerImage: {
-    width: 36,
-    height: 36,
-  },
   nameInput: {
     fontFamily: 'Inter-Regular',
     fontSize: 15,
@@ -333,10 +328,6 @@ const styles = StyleSheet.create({
   },
   habitIconText: {
     fontSize: 20,
-  },
-  habitIconImage: {
-    width: 24,
-    height: 24,
   },
   habitName: {
     flex: 1,
