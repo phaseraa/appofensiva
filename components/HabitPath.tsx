@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Animated as RNAnimated,
   Easing as RNEasing,
+  Image,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Pressable,
@@ -23,7 +24,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Check, ChevronDown } from 'lucide-react-native';
 import Svg, { Path } from 'react-native-svg';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import type { ThemeColors } from '@/lib/theme';
 import { ChestNode } from './ChestNode';
@@ -33,6 +33,29 @@ interface PathItem {
   habit: { id: string; name: string; icon: string; color: string };
   done: boolean;
 }
+
+type TrailVariant = 'atual' | 'bloqueada' | 'concluida' | 'concluida_check';
+
+// Botões da trilha: PNGs reais (normal/apertado). O ícone da tarefa NUNCA vai
+// embutido no PNG — é renderizado em camada absoluta por cima do <Image />.
+const TRAIL_BUTTON_SOURCES: Record<TrailVariant, { normal: number; pressed: number }> = {
+  atual: {
+    normal: require('@/assets/botoes/atual_normal.png'),
+    pressed: require('@/assets/botoes/atual_apertado.png'),
+  },
+  bloqueada: {
+    normal: require('@/assets/botoes/bloqueada_normal.png'),
+    pressed: require('@/assets/botoes/bloqueada_apertado.png'),
+  },
+  concluida: {
+    normal: require('@/assets/botoes/concluida_normal.png'),
+    pressed: require('@/assets/botoes/concluida_apertado.png'),
+  },
+  concluida_check: {
+    normal: require('@/assets/botoes/concluida_check_normal.png'),
+    pressed: require('@/assets/botoes/concluida_check_apertado.png'),
+  },
+};
 
 interface ChestItem {
   type: 'chest';
@@ -248,6 +271,7 @@ function PathNode({
   onPress: () => void;
 }) {
   const scale = useSharedValue(1);
+  const [pressed, setPressed] = useState(false);
 
   // Press via RN Animated (useNativeDriver): afunda no toque, rebote na solta.
   const pressScale = useRef(new RNAnimated.Value(1)).current;
@@ -296,56 +320,67 @@ function PathNode({
     transform: [{ scale: checkScale }],
   };
 
+  // Variante do PNG: concluída usa a versão com check (estado confirmado do
+  // dia); não concluída é "atual". Bloqueada não é usada na trilha de hoje.
+  const variant: TrailVariant = done ? 'concluida_check' : 'atual';
+  const sources = TRAIL_BUTTON_SOURCES[variant];
+
+  const handlePressIn = () => {
+    setPressed(true);
+    RNAnimated.parallel([
+      RNAnimated.spring(pressScale, {
+        toValue: 0.94,
+        speed: 40,
+        bounciness: 6,
+        useNativeDriver: true,
+      }),
+      RNAnimated.spring(pressY, {
+        toValue: 3,
+        speed: 40,
+        bounciness: 6,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const handlePressOut = () => {
+    setPressed(false);
+    RNAnimated.parallel([
+      RNAnimated.spring(pressScale, { toValue: 1, friction: 4, useNativeDriver: true }),
+      RNAnimated.spring(pressY, { toValue: 0, friction: 4, useNativeDriver: true }),
+    ]).start();
+  };
+
   return (
     <View style={{ transform: [{ translateX: sway }] }}>
       <Pressable
         onPress={() => !done && onPress()}
         disabled={done}
-        onPressIn={() => {
-          RNAnimated.parallel([
-            RNAnimated.timing(pressScale, { toValue: 0.9, duration: 90, useNativeDriver: true }),
-            RNAnimated.timing(pressY, { toValue: 4, duration: 90, useNativeDriver: true }),
-          ]).start();
-        }}
-        onPressOut={() => {
-          RNAnimated.parallel([
-            RNAnimated.spring(pressScale, { toValue: 1, friction: 5, useNativeDriver: true }),
-            RNAnimated.spring(pressY, { toValue: 0, friction: 5, useNativeDriver: true }),
-          ]).start();
-        }}
+        onPressIn={done ? undefined : handlePressIn}
+        onPressOut={handlePressOut}
       >
         <Animated.View style={[styles.nodeColumn, popStyle]}>
           <RNAnimated.View
-            style={[styles.orb, { transform: [{ scale: pressScale }, { translateY: pressY }] }]}
+            style={[styles.button, { transform: [{ scale: pressScale }, { translateY: pressY }] }]}
           >
-            {done ? (
-              <>
-                <LinearGradient
-                  pointerEvents="none"
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 0, y: 1 }}
-                  colors={['rgba(255,214,102,0.60)', 'rgba(255,178,36,0.42)', 'rgba(255,152,0,0.34)']}
-                  style={styles.orbFill}
-                />
-                <View pointerEvents="none" style={styles.orbRing} />
-                <RNAnimated.View pointerEvents="none" style={[styles.ripple, rippleStyle]} />
-                <RNAnimated.View pointerEvents="none" style={checkStyle}>
-                  <Check size={38} color="#FFFFFF" strokeWidth={3.5} />
-                </RNAnimated.View>
-              </>
-            ) : (
-              <>
-                <View pointerEvents="none" style={styles.orbFill} />
-                <LinearGradient
-                  pointerEvents="none"
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 0, y: 1 }}
-                  colors={['rgba(255,255,255,0.45)', 'rgba(255,255,255,0.00)']}
-                  style={styles.orbSheen}
-                />
-                <Text style={[styles.nodeIcon, { color: theme.text }]}>{icon}</Text>
-              </>
+            <Image
+              source={pressed ? sources.pressed : sources.normal}
+              style={styles.buttonImage}
+              resizeMode="contain"
+            />
+            {done && (
+              <RNAnimated.View pointerEvents="none" style={[styles.ripple, rippleStyle]} />
             )}
+            <View pointerEvents="none" style={styles.buttonOverlay}>
+              <Text style={styles.nodeIcon}>{icon}</Text>
+              {done && (
+                <RNAnimated.View pointerEvents="none" style={checkStyle}>
+                  <View style={styles.checkBadge}>
+                    <Check size={20} color="#FFFFFF" strokeWidth={3.5} />
+                  </View>
+                </RNAnimated.View>
+              )}
+            </View>
           </RNAnimated.View>
           <View
             style={[
@@ -413,46 +448,35 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     width: 170,
   },
-  orb: {
+  button: {
     width: NODE,
     height: NODE,
-    borderRadius: NODE / 2,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.32)',
-    overflow: 'hidden',
-    shadowColor: '#000000',
-    shadowOpacity: 0.18,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
   },
-  orbFill: {
+  buttonImage: {
+    width: NODE,
+    height: NODE,
+  },
+  buttonOverlay: {
     position: 'absolute',
     left: 0,
     right: 0,
     top: 0,
     bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  orbSheen: {
-    position: 'absolute',
-    top: 4,
-    left: 8,
-    right: 8,
-    height: NODE * 0.38,
-    borderRadius: NODE / 2,
-  },
-  orbRing: {
-    position: 'absolute',
-    left: -2,
-    top: -2,
-    right: -2,
-    bottom: -2,
-    borderRadius: NODE / 2 + 2,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,224,138,0.55)',
+  checkBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'rgba(255,255,255,0.28)',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
   },
   ripple: {
     position: 'absolute',
