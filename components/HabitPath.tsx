@@ -184,7 +184,15 @@ export function HabitPath({
                     opened={opened}
                     canOpen={blockDone && !opened}
                     theme={theme}
-                    onOpen={() => openChest(entry.chestKey)}
+                    tooltipVisible={activeTooltipId === `chest-${entry.chestKey}`}
+                    onPress={
+                      blockDone && !opened
+                        ? () => {
+                            showTooltip(`chest-${entry.chestKey}`);
+                            openChest(entry.chestKey);
+                          }
+                        : undefined
+                    }
                   />
                 </View>
               </View>
