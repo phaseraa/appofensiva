@@ -21,10 +21,9 @@ function TabIcon({
 }: {
   focused: boolean;
   Icon: typeof Flame;
-  color: unknown;
+  color: string;
 }) {
   const pulse = useSharedValue(1);
-  const glow = useSharedValue(focused ? 1 : 0);
 
   useEffect(() => {
     if (focused) {
@@ -32,25 +31,18 @@ function TabIcon({
         withSpring(1.08, { damping: 14, stiffness: 260 }),
         withSpring(1, { damping: 14, stiffness: 260 })
       );
-      glow.value = withSpring(1, { damping: 16, stiffness: 220 });
     } else {
       pulse.value = 1;
-      glow.value = withSpring(0, { damping: 16, stiffness: 220 });
     }
-  }, [focused, pulse, glow]);
+  }, [focused, pulse]);
 
-  // Brilho suave na cor do tema + pulso de escala quando a aba é selecionada.
   const iconStyle = useAnimatedStyle(() => ({
     transform: [{ scale: pulse.value }],
-    shadowColor: String(color),
-    shadowOpacity: glow.value * 0.75,
-    shadowRadius: glow.value * 10,
-    shadowOffset: { width: 0, height: 0 },
   }));
 
   return (
     <Reanimated.View style={iconStyle}>
-      <Icon size={22} color={String(color)} strokeWidth={focused ? 2.5 : 2} />
+      <Icon size={22} color={color} strokeWidth={focused ? 2.5 : 2} />
     </Reanimated.View>
   );
 }
