@@ -1,5 +1,6 @@
 import { Tabs } from 'expo-router';
-import { View, StyleSheet } from 'react-native';
+import { Platform, View, StyleSheet } from 'react-native';
+import { BlurView } from 'expo-blur';
 import { Flame, CalendarDays } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
 
@@ -37,35 +38,33 @@ export default function TabsLayout() {
           bottom: 20,
           left: 20,
           right: 20,
-          height: 68,
+          height: 72,
           paddingTop: 8,
-          paddingBottom: 10,
-          backgroundColor: 'rgba(255, 255, 255, 0.82)',
+          paddingBottom: 12,
+          backgroundColor: 'transparent',
           borderRadius: 34,
           shadowColor: '#000',
           shadowOpacity: 0.16,
           shadowRadius: 18,
           shadowOffset: { width: 0, height: 6 },
           elevation: 12,
-          borderWidth: StyleSheet.hairlineWidth,
-          borderColor: 'rgba(255, 255, 255, 0.65)',
         },
-        tabBarBackground: () => (
-          <View
-            style={[
-              styles.barGlass,
-              { backgroundColor: isDark ? 'rgba(31, 43, 50, 0.82)' : 'rgba(255, 255, 255, 0.82)' },
-            ]}
-          >
+        // Mesmo material do cabeçalho Liquid Glass: BlurView nativo, fallback em rgba na web.
+        tabBarBackground: () =>
+          Platform.OS === 'web' ? (
             <View
-              pointerEvents="none"
               style={[
-                styles.barSheen,
-                { borderColor: isDark ? 'rgba(255, 255, 255, 0.28)' : 'rgba(255, 255, 255, 0.75)' },
+                styles.barGlass,
+                { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
               ]}
             />
-          </View>
-        ),
+          ) : (
+            <BlurView
+              intensity={isDark ? 40 : 55}
+              tint={isDark ? 'dark' : 'light'}
+              style={[styles.barGlass, styles.barGlassBorder]}
+            />
+          ),
       }}
     >
       <Tabs.Screen
@@ -96,10 +95,9 @@ const styles = StyleSheet.create({
     borderRadius: 34,
     overflow: 'hidden',
   },
-  barSheen: {
-    ...StyleSheet.absoluteFill,
+  barGlassBorder: {
     borderWidth: 1,
-    borderRadius: 34,
+    borderColor: 'rgba(255,255,255,0.28)',
   },
   iconWrap: {
     width: 44,
