@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Animated as RNAnimated,
+  Easing as RNEasing,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Pressable,
@@ -21,6 +23,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Check, ChevronDown } from 'lucide-react-native';
 import Svg, { Path } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import type { ThemeColors } from '@/lib/theme';
 import { ChestNode } from './ChestNode';
@@ -143,6 +146,7 @@ export function HabitPath({
                   done={entry.done}
                   sway={sway}
                   theme={theme}
+                  isDark={isDark}
                   onPress={() => !entry.done && requestComplete(entry.habit.id)}
                 />
               </View>
@@ -232,6 +236,7 @@ function PathNode({
   done,
   sway,
   theme,
+  isDark,
   onPress,
 }: {
   name: string;
@@ -239,10 +244,18 @@ function PathNode({
   done: boolean;
   sway: number;
   theme: ThemeColors;
+  isDark: boolean;
   onPress: () => void;
 }) {
   const scale = useSharedValue(1);
-  const press = useSharedValue(0);
+
+  // Press via RN Animated (useNativeDriver): afunda no toque, rebote na solta.
+  const pressScale = useRef(new RNAnimated.Value(1)).current;
+  const pressY = useRef(new RNAnimated.Value(0)).current;
+  // Onda circular (ripple) disparada ao concluir.
+  const ripple = useRef(new RNAnimated.Value(0)).current;
+  // Check entra com bounce (0 → 1.2 → 1).
+  const checkScale = useRef(new RNAnimated.Value(done ? 1 : 0)).current;
 
   useEffect(() => {
     if (done) {
@@ -250,19 +263,38 @@ function PathNode({
       if (Haptics.impactAsync) {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
       }
+      ripple.setValue(0);
+      RNAnimated.timing(ripple, {
+        toValue: 1,
+        duration: 550,
+        easing: RNEasing.out(RNEasing.quad),
+        useNativeDriver: true,
+      }).start();
+      checkScale.setValue(0);
+      RNAnimated.sequence([
+        RNAnimated.timing(checkScale, {
+          toValue: 1.2,
+          duration: 160,
+          easing: RNEasing.out(RNEasing.quad),
+          useNativeDriver: true,
+        }),
+        RNAnimated.spring(checkScale, { toValue: 1, friction: 4, useNativeDriver: true }),
+      ]).start();
     }
-  }, [done, scale]);
+  }, [done, scale, ripple, checkScale]);
 
   const popStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
 
-  const pressStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: press.value * -5 }, { translateY: press.value * 6 }],
-  }));
+  const rippleStyle = {
+    transform: [{ scale: ripple.interpolate({ inputRange: [0, 1], outputRange: [1, 1.45] }) }],
+    opacity: ripple.interpolate({ inputRange: [0, 1], outputRange: [0.5, 0] }),
+  };
 
-  const face = done ? '#FFC800' : '#A8F2E7';
-  const edge = done ? '#C98A00' : '#69C9BB';
+  const checkStyle = {
+    transform: [{ scale: checkScale }],
+  };
 
   return (
     <View style={{ transform: [{ translateX: sway }] }}>
@@ -270,36 +302,62 @@ function PathNode({
         onPress={() => !done && onPress()}
         disabled={done}
         onPressIn={() => {
-          press.value = withSpring(1);
+          RNAnimated.parallel([
+            RNAnimated.timing(pressScale, { toValue: 0.9, duration: 90, useNativeDriver: true }),
+            RNAnimated.timing(pressY, { toValue: 4, duration: 90, useNativeDriver: true }),
+          ]).start();
         }}
         onPressOut={() => {
-          press.value = withSpring(0);
+          RNAnimated.parallel([
+            RNAnimated.spring(pressScale, { toValue: 1, friction: 5, useNativeDriver: true }),
+            RNAnimated.spring(pressY, { toValue: 0, friction: 5, useNativeDriver: true }),
+          ]).start();
         }}
       >
         <Animated.View style={[styles.nodeColumn, popStyle]}>
-          <Animated.View style={[styles.capStack, pressStyle]}>
-            <View style={[styles.capBack, { backgroundColor: edge, borderColor: edge }]} />
-            <View style={[styles.cap, { backgroundColor: face, borderColor: edge }]}>
-              {done ? (
-                <Check size={38} color="#FFFFFF" strokeWidth={3.5} />
-              ) : (
-                <Text style={[styles.nodeIcon, { color: '#133833' }]}>{icon}</Text>
-              )}
-              <View pointerEvents="none" style={styles.capSheen} />
-            </View>
-          </Animated.View>
+          <RNAnimated.View
+            style={[styles.orb, { transform: [{ scale: pressScale }, { translateY: pressY }] }]}
+          >
+            {done ? (
+              <>
+                <LinearGradient
+                  pointerEvents="none"
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 0, y: 1 }}
+                  colors={['rgba(255,214,102,0.60)', 'rgba(255,178,36,0.42)', 'rgba(255,152,0,0.34)']}
+                  style={styles.orbFill}
+                />
+                <View pointerEvents="none" style={styles.orbRing} />
+                <RNAnimated.View pointerEvents="none" style={[styles.ripple, rippleStyle]} />
+                <RNAnimated.View pointerEvents="none" style={checkStyle}>
+                  <Check size={38} color="#FFFFFF" strokeWidth={3.5} />
+                </RNAnimated.View>
+              </>
+            ) : (
+              <>
+                <View pointerEvents="none" style={styles.orbFill} />
+                <LinearGradient
+                  pointerEvents="none"
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 0, y: 1 }}
+                  colors={['rgba(255,255,255,0.45)', 'rgba(255,255,255,0.00)']}
+                  style={styles.orbSheen}
+                />
+                <Text style={[styles.nodeIcon, { color: theme.text }]}>{icon}</Text>
+              </>
+            )}
+          </RNAnimated.View>
           <View
             style={[
               styles.pill,
-              { backgroundColor: theme.card, borderColor: theme.border },
-              done && { backgroundColor: '#FFC800', borderColor: '#E5A400' },
+              done && { backgroundColor: 'rgba(255,200,0,0.30)', borderColor: 'rgba(255,255,255,0.40)' },
             ]}
           >
             <Text
               style={[
                 styles.pillText,
                 { color: theme.text },
-                done && { color: '#7A5C00' },
+                done && { color: isDark ? '#FFE9A6' : '#7A5C00' },
               ]}
               numberOfLines={2}
             >
@@ -355,51 +413,70 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     width: 170,
   },
-  capStack: {
-    width: NODE + 5,
-    height: NODE + 6,
-  },
-  capBack: {
-    position: 'absolute',
-    left: 0,
-    top: 6,
-    width: NODE,
-    height: NODE,
-    borderRadius: NODE / 2,
-    borderWidth: 3,
-  },
-  cap: {
-    position: 'absolute',
-    left: 5,
-    top: 0,
+  orb: {
     width: NODE,
     height: NODE,
     borderRadius: NODE / 2,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 3,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.32)',
+    overflow: 'hidden',
+    shadowColor: '#000000',
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
   },
-  capSheen: {
+  orbFill: {
     position: 'absolute',
-    left: 4,
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+  },
+  orbSheen: {
+    position: 'absolute',
     top: 4,
-    right: 4,
-    bottom: 4,
-    borderRadius: NODE / 2 - 4,
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.35)',
+    left: 8,
+    right: 8,
+    height: NODE * 0.38,
+    borderRadius: NODE / 2,
+  },
+  orbRing: {
+    position: 'absolute',
+    left: -2,
+    top: -2,
+    right: -2,
+    bottom: -2,
+    borderRadius: NODE / 2 + 2,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,224,138,0.55)',
+  },
+  ripple: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: NODE,
+    height: NODE,
+    borderRadius: NODE / 2,
+    borderWidth: 2.5,
+    borderColor: 'rgba(255,255,255,0.90)',
   },
   nodeIcon: {
     fontSize: 34,
   },
   pill: {
     marginTop: 10,
-    minHeight: 34,
+    minHeight: 30,
     maxWidth: 150,
     paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 20,
-    borderWidth: 2,
+    paddingVertical: 5,
+    borderRadius: 15,
+    borderWidth: 1,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    borderColor: 'rgba(255,255,255,0.32)',
     alignItems: 'center',
     justifyContent: 'center',
   },
