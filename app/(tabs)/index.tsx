@@ -333,7 +333,7 @@ const styles = StyleSheet.create({
   },
   mascotOverlay: {
     position: 'absolute',
-    top: 0,
+    top: 3,
     left: 0,
     right: 0,
     alignItems: 'center',
