@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BlurView } from 'expo-blur';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -38,11 +39,16 @@ export function AppHeader({ onOpenSettings, topSlot }: { onOpenSettings: () => v
     transform: [{ scale: scale.value }],
   }));
 
+  // Fallback em rgba quando o blur não está disponível (ex.: web).
+  const glass = Platform.OS === 'web'
+    ? { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' }
+    : null;
+
   return (
     <View
       style={[
         styles.header,
-        { backgroundColor: theme.primary, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+        { borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
         {
           shadowColor: '#000',
           shadowOffset: { width: 0, height: 4 },
@@ -52,14 +58,23 @@ export function AppHeader({ onOpenSettings, topSlot }: { onOpenSettings: () => v
         },
       ]}
     >
-      <View style={styles.topRow}>
+      {Platform.OS === 'web' ? (
+        <View style={[StyleSheet.absoluteFill, styles.glassFill, glass, { borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }]} />
+      ) : (
+        <BlurView
+          intensity={isDark ? 40 : 55}
+          tint={isDark ? 'dark' : 'light'}
+          style={[StyleSheet.absoluteFill, styles.glassFill, { borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }]}
+        />
+      )}
+      <View style={[styles.topRow, glass && { backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', alignSelf: 'flex-end' }]}>
         <Pressable onPress={onOpenSettings} hitSlop={8} style={styles.gearButton}>
           <Settings size={26} color={theme.text} />
         </Pressable>
       </View>
       {topSlot}
       <View style={styles.statsRow}>
-        <View style={[styles.statPill, { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
+        <View style={[styles.statPill, glass ?? { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
           <Animated.View style={lit && fireStyle}>
             <Flame
               size={20}
@@ -77,15 +92,15 @@ export function AppHeader({ onOpenSettings, topSlot }: { onOpenSettings: () => v
             {streak}
           </Text>
         </View>
-        <View style={[styles.statPill, { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
+        <View style={[styles.statPill, glass ?? { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
           <Zap size={20} color={theme.yellow} fill={theme.yellow} />
           <Text style={[styles.statText, { color: theme.onPrimary }]}>{data.xp}</Text>
         </View>
-        <View style={[styles.statPill, { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
+        <View style={[styles.statPill, glass ?? { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
           <CircleDollarSign size={20} color={theme.yellow} fill={theme.yellow} />
           <Text style={[styles.statText, { color: theme.onPrimary }]}>{data.cloveCoins}</Text>
         </View>
-        <View style={[styles.statPill, { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
+        <View style={[styles.statPill, glass ?? { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
           <Star size={20} color={theme.yellow} fill={theme.yellow} />
           <Text style={[styles.statText, { color: theme.onPrimary }]}>{level}</Text>
         </View>
@@ -108,6 +123,13 @@ const styles = StyleSheet.create({
     paddingTop: 52,
     paddingBottom: 14,
     zIndex: 10,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(255,255,255,0.10)',
+  },
+  glassFill: {
+    backgroundColor: 'rgba(255,255,255,0.10)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.35)',
   },
   topRow: {
     flexDirection: 'row',
