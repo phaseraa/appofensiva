@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 import { Platform, View, StyleSheet } from 'react-native';
 import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Flame, CalendarDays } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
 
@@ -13,8 +14,18 @@ function TabIcon({
   Icon: typeof Flame;
   color: unknown;
 }) {
+  const { theme, isDark } = useHabitData();
   return (
     <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
+      {focused ? (
+        <LinearGradient
+          pointerEvents="none"
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          colors={isDark ? [theme.primaryDark, theme.primary] : [theme.primary, theme.primaryDark]}
+          style={[StyleSheet.absoluteFill, { borderRadius: 15, opacity: 0.22 }]}
+        />
+      ) : null}
       <Icon size={22} color={String(color)} strokeWidth={focused ? 2.5 : 2} />
     </View>
   );
@@ -107,6 +118,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconWrapActive: {
-    backgroundColor: 'rgba(88, 204, 2, 0.16)',
+    backgroundColor: 'transparent',
   },
 });
