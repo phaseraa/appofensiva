@@ -1,7 +1,13 @@
-import { Tabs } from 'expo-router';
-import { Platform, View, StyleSheet } from 'react-native';
+import { useEffect } from 'react';
+import { Tabs, usePathname } from 'expo-router';
+import { Platform, View, StyleSheet, useWindowDimensions } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 import { Cat, Flame } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
 
@@ -14,25 +20,52 @@ function TabIcon({
   Icon: typeof Flame;
   color: unknown;
 }) {
-  const { theme, isDark } = useHabitData();
+  return <Icon size={22} color={String(color)} strokeWidth={focused ? 2.5 : 2} />;
+}
+
+// Cápsula Liquid Glass que desliza até o ícone ativo (renderizada atrás dele).
+function GlassIndicator({ activeIndex, barWidth }: { activeIndex: number; barWidth: number }) {
+  const position = useSharedValue(activeIndex);
+
+  useEffect(() => {
+    position.value = withSpring(activeIndex, { damping: 20, stiffness: 240 });
+  }, [activeIndex, position]);
+
+  const capsuleStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: position.value * (barWidth / TAB_COUNT) }],
+  }));
+
+  const glassBody =
+    Platform.OS === 'web' ? (
+      <View style={styles.capsuleFill} />
+    ) : (
+      <BlurView intensity={30} tint="light" style={styles.capsuleFill} />
+    );
+
   return (
-    <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
-      {focused ? (
-        <LinearGradient
-          pointerEvents="none"
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0, y: 1 }}
-          colors={isDark ? [theme.primaryDark, theme.primary] : [theme.primary, theme.primaryDark]}
-          style={[StyleSheet.absoluteFill, { borderRadius: 15, opacity: 0.22 }]}
-        />
-      ) : null}
-      <Icon size={22} color={String(color)} strokeWidth={focused ? 2.5 : 2} />
-    </View>
+    <Animated.View
+      pointerEvents="none"
+      style={[styles.capsule, { left: barWidth / (TAB_COUNT * 2) - CAPSULE_WIDTH / 2 }, capsuleStyle]}
+    >
+      {glassBody}
+      <LinearGradient
+        pointerEvents="none"
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0, y: 1 }}
+        colors={['rgba(255,255,255,0.30)', 'rgba(255,255,255,0.00)']}
+        style={styles.capsuleSheen}
+      />
+      <View pointerEvents="none" style={styles.capsuleBorder} />
+    </Animated.View>
   );
 }
 
 export default function TabsLayout() {
   const { theme, isDark } = useHabitData();
+  const { width } = useWindowDimensions();
+  const pathname = usePathname();
+  const activeIndex = pathname.startsWith('/calendario') ? 1 : 0;
+  const barWidth = Math.max(width - 48, 0);
 
   return (
     <Tabs
@@ -61,21 +94,25 @@ export default function TabsLayout() {
           elevation: 12,
         },
         // Mesmo material do cabeçalho Liquid Glass: BlurView nativo, fallback em rgba na web.
-        tabBarBackground: () =>
-          Platform.OS === 'web' ? (
-            <View
-              style={[
-                styles.barGlass,
-                { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
-              ]}
-            />
-          ) : (
-            <BlurView
-              intensity={isDark ? 40 : 55}
-              tint={isDark ? 'dark' : 'light'}
-              style={[styles.barGlass, styles.barGlassBorder]}
-            />
-          ),
+        tabBarBackground: () => (
+          <View style={styles.barWrap}>
+            {Platform.OS === 'web' ? (
+              <View
+                style={[
+                  styles.barGlass,
+                  { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
+                ]}
+              />
+            ) : (
+              <BlurView
+                intensity={isDark ? 40 : 55}
+                tint={isDark ? 'dark' : 'light'}
+                style={[styles.barGlass, styles.barGlassBorder]}
+              />
+            )}
+            <GlassIndicator activeIndex={activeIndex} barWidth={barWidth} />
+          </View>
+        ),
       }}
     >
       <Tabs.Screen
@@ -102,7 +139,15 @@ export default function TabsLayout() {
   );
 }
 
+const BAR_HEIGHT = 64;
+const TAB_COUNT = 2;
+const CAPSULE_WIDTH = 54;
+const CAPSULE_HEIGHT = 38;
+
 const styles = StyleSheet.create({
+  barWrap: {
+    flex: 1,
+  },
   barGlass: {
     flex: 1,
     borderRadius: 34,
@@ -112,14 +157,42 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.28)',
   },
-  iconWrap: {
-    width: 48,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
+  capsule: {
+    position: 'absolute',
+    top: (BAR_HEIGHT - CAPSULE_HEIGHT) / 2,
+    width: CAPSULE_WIDTH,
+    height: CAPSULE_HEIGHT,
+    borderRadius: CAPSULE_HEIGHT / 2,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    shadowColor: '#000000',
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
   },
-  iconWrapActive: {
-    backgroundColor: 'transparent',
+  capsuleFill: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+  },
+  capsuleSheen: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    height: CAPSULE_HEIGHT / 2,
+  },
+  capsuleBorder: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    borderRadius: CAPSULE_HEIGHT / 2,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.34)',
   },
 });
