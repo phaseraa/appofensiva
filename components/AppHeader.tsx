@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import Animated, {
   useAnimatedStyle,
@@ -17,6 +18,8 @@ const FIRE_OUT = '#9CA3AF';
 
 export function AppHeader({ onOpenSettings }: { onOpenSettings: () => void }) {
   const { data, streak, dayComplete, theme, isDark } = useHabitData();
+  const insets = useSafeAreaInsets();
+  const headerTopInset = Math.max(insets.top, 12) + 10;
   const level = levelFromXp(data.xp);
   const xpInLevel = levelProgressFromXp(data.xp);
   const lit = dayComplete;
@@ -48,7 +51,7 @@ export function AppHeader({ onOpenSettings }: { onOpenSettings: () => void }) {
     <View
       style={[
         styles.header,
-        { borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+        { paddingTop: headerTopInset, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
         {
           shadowColor: '#000',
           shadowOffset: { width: 0, height: 4 },
@@ -118,8 +121,8 @@ export function AppHeader({ onOpenSettings }: { onOpenSettings: () => void }) {
 const styles = StyleSheet.create({
   header: {
     paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 12,
+    paddingTop: 20,
+    paddingBottom: 18,
     zIndex: 10,
     overflow: 'hidden',
     backgroundColor: 'rgba(255,255,255,0.10)',
@@ -136,7 +139,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginTop: 0,
+    marginTop: 2,
   },
   statPill: {
     flexDirection: 'row',
@@ -144,7 +147,7 @@ const styles = StyleSheet.create({
     gap: 5,
     borderRadius: 999,
     paddingHorizontal: 12,
-    paddingVertical: 4,
+    paddingVertical: 6,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.35)',
   },
@@ -165,7 +168,7 @@ const styles = StyleSheet.create({
   levelTrack: {
     height: 10,
     borderRadius: 5,
-    marginTop: 12,
+    marginTop: 16,
     backgroundColor: 'rgba(0,0,0,0.2)',
     overflow: 'hidden',
   },

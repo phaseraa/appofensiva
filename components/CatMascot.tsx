@@ -36,7 +36,7 @@ const WRAP_HEIGHT = 150;
 // O overlay do mascote fica a 60px do topo da área útil (logo abaixo da linha
 // de humor); o limite de arraste evita encostar no cabeçalho.
 const OVERLAY_TOP = 60;
-const MIN_DRAG_Y = -80;
+const MIN_DRAG_Y = -60;
 
 interface CatMascotProps {
   mood: CatMood;
