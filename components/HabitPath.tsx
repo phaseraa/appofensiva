@@ -20,6 +20,7 @@ import Animated, {
   withDelay,
 } from 'react-native-reanimated';
 import { Check, ChevronDown } from 'lucide-react-native';
+import Svg, { Path } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import type { ThemeColors } from '@/lib/theme';
 import { ChestNode } from './ChestNode';
@@ -154,7 +155,7 @@ export function HabitPath({
   );
 }
 
-// Conector pontilhado em zigue-zague ligando o nó anterior ao próximo.
+// Conector curvo em S ligando o centro do nó anterior ao centro do próximo.
 function PathConnector({
   prevSway,
   nextSway,
@@ -167,39 +168,24 @@ function PathConnector({
   const center = TRAIL_WIDTH / 2;
   const prevX = center + prevSway;
   const nextX = center + nextSway;
-  const lineColor = theme.track;
   const midY = CONNECTOR_HEIGHT / 2;
+
+  // Curva S suave: sai vertical do nó anterior e entra vertical no próximo
+  // (pontos de controle no meio da altura, ancorados em cada X).
+  const d = `M ${prevX} 0 C ${prevX} ${midY}, ${nextX} ${midY}, ${nextX} ${CONNECTOR_HEIGHT}`;
 
   return (
     <View style={[styles.connector, { width: TRAIL_WIDTH, height: CONNECTOR_HEIGHT }]}>
-      <View
-        style={[
-          styles.vLine,
-          { left: prevX - 1.5, top: 0, height: midY, borderLeftColor: lineColor },
-        ]}
-      />
-      <View
-        style={[
-          styles.hLine,
-          {
-            top: midY - 1.5,
-            left: Math.min(prevX, nextX) - 1.5,
-            width: Math.abs(nextX - prevX) + 3,
-            borderTopColor: lineColor,
-          },
-        ]}
-      />
-      <View
-        style={[
-          styles.vLine,
-          {
-            left: nextX - 1.5,
-            top: midY,
-            height: CONNECTOR_HEIGHT - midY,
-            borderLeftColor: lineColor,
-          },
-        ]}
-      />
+      <Svg width={TRAIL_WIDTH} height={CONNECTOR_HEIGHT}>
+        <Path
+          d={d}
+          stroke={theme.track}
+          strokeWidth={3}
+          strokeLinecap="round"
+          strokeDasharray="1 9"
+          fill="none"
+        />
+      </Svg>
     </View>
   );
 }
@@ -337,18 +323,6 @@ const styles = StyleSheet.create({
   },
   connector: {
     alignSelf: 'center',
-  },
-  vLine: {
-    position: 'absolute',
-    width: 3,
-    borderLeftWidth: 3,
-    borderStyle: 'dashed',
-  },
-  hLine: {
-    position: 'absolute',
-    height: 3,
-    borderTopWidth: 3,
-    borderStyle: 'dashed',
   },
   row: {
     alignItems: 'center',
