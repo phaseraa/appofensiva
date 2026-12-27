@@ -9,7 +9,7 @@ import Reanimated, {
   withSpring,
   withSequence,
 } from 'react-native-reanimated';
-import { Cat, Flame } from 'lucide-react-native';
+import { Cat, Flame, ShoppingBag } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useHabitData } from '@/hooks/useHabitData';
 import { playTabSound } from '@/utils/playTabSound';
@@ -56,6 +56,7 @@ type TabDescriptor = {
 const TABS: TabDescriptor[] = [
   { Icon: Flame, label: 'Hoje', routeName: 'index' },
   { Icon: Cat, label: 'Calendário', routeName: 'calendario' },
+  { Icon: ShoppingBag, label: 'Loja', routeName: 'loja' },
 ];
 
 // Props que o expo-router entrega a uma tabBar customizada.
@@ -211,13 +212,19 @@ export default function TabsLayout() {
           title: 'Calendário',
         }}
       />
+      <Tabs.Screen
+        name="loja"
+        options={{
+          title: 'Loja',
+        }}
+      />
     </Tabs>
   );
 }
 
 const BAR_HEIGHT = 58;
 const BAR_PAD_X = 6;
-const TAB_COUNT = 2;
+const TAB_COUNT = 3;
 
 const styles = StyleSheet.create({
   bar: {

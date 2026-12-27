@@ -1,19 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Image } from 'react-native';
-import { Camera, ChevronDown, ChevronUp, FlaskConical, Pencil, Plus, Snowflake, Trash2, AlertTriangle } from 'lucide-react-native';
-import { Feather } from '@expo/vector-icons';
+import { Camera, ChevronDown, ChevronUp, Pencil, Plus, Trash2, AlertTriangle } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import Slider from '@react-native-community/slider';
 import LottieView from 'lottie-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
-import { playCoinSound } from '@/utils/playCoinSound';
-import { CoinBurst } from '@/components/CoinBurst';
 import { useWallpaper, WALLPAPER_OPTIONS } from '@/hooks/useWallpaperPreference';
-import { POTION_DURATION_MS, POTION_COIN_COST, FREEZE_COIN_COST, MAX_FREEZES, HABIT_COLORS, HABIT_ICONS, type Habit } from '@/lib/types';
+import { HABIT_COLORS, HABIT_ICONS, type Habit } from '@/lib/types';
 
-const POTION_DURATION_MIN = POTION_DURATION_MS / 60000;
-
-type SettingsTab = 'perfil' | 'aparencia' | 'metas' | 'loja';
+type SettingsTab = 'perfil' | 'aparencia' | 'metas';
 
 interface Draft {
   id: string | null;
@@ -28,7 +23,6 @@ const TABS: { id: SettingsTab; label: string }[] = [
   { id: 'perfil', label: 'Perfil' },
   { id: 'aparencia', label: 'Aparência' },
   { id: 'metas', label: 'Metas' },
-  { id: 'loja', label: 'Loja' },
 ];
 
 export function SettingsModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
@@ -59,13 +53,6 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
                   ]}
                   onPress={() => setTab(t.id)}
                 >
-                  {t.id === 'loja' && (
-                    <FlaskConical
-                      size={14}
-                      color={active ? theme.onPrimary : theme.textMuted}
-                      strokeWidth={2.5}
-                    />
-                  )}
                   <Text style={[styles.tabText, { color: active ? theme.onPrimary : theme.textMuted }]}>
                     {t.label}
                   </Text>
@@ -77,7 +64,6 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
           {tab === 'perfil' && <PerfilTab />}
           {tab === 'aparencia' && <AparenciaTab />}
           {tab === 'metas' && <MetasTab onClose={onClose} />}
-          {tab === 'loja' && <LojaTab />}
 
           <View style={[styles.dangerZone, { borderColor: theme.red }]}
           >
@@ -613,124 +599,6 @@ function GeneratingOverlay({ theme }: { theme: ReturnType<typeof useHabitData>['
   );
 }
 
-function LojaTab() {
-  const { data, theme, streak, buyFreeze, buyPotion, activatePotion, xpBoostActive } = useHabitData();
-  const [coinBurst, setCoinBurst] = useState<{ trigger: number; direction: 'spend' | 'earn' } | null>(null);
-  const canBuyFreeze = data.freezes < MAX_FREEZES && data.cloveCoins >= FREEZE_COIN_COST;
-  const canBuyPotion = data.cloveCoins >= POTION_COIN_COST;
-  const canUsePotion = data.potions > 0 && !xpBoostActive;
-
-  const fireBurst = (direction: 'spend' | 'earn') => {
-    void playCoinSound();
-    setCoinBurst((prev) => ({ trigger: (prev?.trigger ?? 0) + 1, direction }));
-  };
-
-  const handleBuyFreeze = () => {
-    if (!canBuyFreeze) return;
-    buyFreeze();
-    fireBurst('spend');
-  };
-
-  const handleBuyPotion = () => {
-    if (!canBuyPotion) return;
-    buyPotion();
-    fireBurst('spend');
-  };
-
-  const handleUsePotion = () => {
-    if (!canUsePotion) return;
-    activatePotion();
-    fireBurst('earn');
-  };
-
-  return (
-    <SettingsScroll>
-      <CoinBurst
-        trigger={coinBurst?.trigger ?? 0}
-        direction={coinBurst?.direction ?? 'spend'}
-        onFinish={() => setCoinBurst(null)}
-      />
-      <View style={[styles.coinBalanceCard, { backgroundColor: theme.blueSoft, borderColor: theme.yellow, borderWidth: 2 }]}>
-        <Feather name="dollar-sign" size={24} color="#F5A623" />
-        <Text style={[styles.coinBalanceText, { color: theme.text }]}>{data.cloveCoins} Clove Coins</Text>
-      </View>
-      <Text style={[styles.section, { color: theme.textMuted }]}>Consumíveis</Text>
-      <View style={[styles.shopCard, { backgroundColor: theme.blueSoft }]}>
-        <Snowflake size={28} color={theme.blue} />
-        <Text style={[styles.shopInfo, { color: theme.text }]}>
-          Escudo da Clove · {data.freezes} de {MAX_FREEZES}
-        </Text>
-        <Text style={[styles.shopHint, { color: theme.textMuted }]}>
-          Protege sua ofensiva se você perder um dia.
-        </Text>
-        <Pressable
-          style={[styles.buyButton, { backgroundColor: canBuyFreeze ? theme.primary : theme.track }]}
-          onPress={handleBuyFreeze}
-          disabled={!canBuyFreeze}
-        >
-          <Text style={[styles.buyButtonText, { color: theme.onPrimary }]}>
-            {canBuyFreeze ? `Comprar (${FREEZE_COIN_COST} moedas)` : 'Moedas insuficientes ou limite atingido'}
-          </Text>
-        </Pressable>
-      </View>
-
-      <View style={[styles.shopCard, { backgroundColor: theme.primarySoft }]}>
-        <Text style={{ fontSize: 28 }}>⚗️</Text>
-        <Text style={[styles.shopInfo, { color: theme.text }]}>
-          Poção de XP em Dobro · estoque: {data.potions}
-        </Text>
-        <Text style={[styles.shopHint, { color: theme.textMuted }]}>
-          Cada tarefa vale o dobro de XP por {POTION_DURATION_MIN} minutos.
-        </Text>
-        {xpBoostActive ? (
-          <Text style={[styles.boostActiveText, { color: theme.primaryDark }]}>
-            ⚗️ XP em dobro ativo agora!
-          </Text>
-        ) : (
-          <View style={styles.potionRow}>
-            <Pressable
-              style={[styles.buyButton, styles.potionRowButton, { backgroundColor: canBuyPotion ? theme.primary : theme.track }]}
-              onPress={handleBuyPotion}
-              disabled={!canBuyPotion}
-            >
-              <Text style={[styles.buyButtonText, { color: theme.onPrimary }]}>
-                {canBuyPotion ? `Comprar (${POTION_COIN_COST} moedas)` : 'Moedas insuficientes'}
-              </Text>
-            </Pressable>
-            <Pressable
-              style={[styles.buyButton, styles.potionRowButton, { backgroundColor: canUsePotion ? theme.primary : theme.track }]}
-              onPress={handleUsePotion}
-              disabled={!canUsePotion}
-            >
-              <Text style={[styles.buyButtonText, { color: theme.onPrimary }]}>
-                {canUsePotion ? 'Usar' : 'Sem poção'}
-              </Text>
-            </Pressable>
-          </View>
-        )}
-      </View>
-
-      <Text style={[styles.section, { color: theme.textMuted }]}>Ofensiva</Text>
-      <View style={[styles.shopCard, { backgroundColor: theme.cardAlt, borderColor: theme.border, borderWidth: 2 }]}>
-        <Text style={{ fontSize: 28 }}>🔥</Text>
-        <Text style={[styles.shopInfo, { color: theme.text }]}>Ofensiva atual: {streak}</Text>
-        <Text style={[styles.shopHint, { color: theme.textMuted }]}>
-          Complete todas as metas do dia para manter a chama acesa.
-        </Text>
-      </View>
-
-      <Text style={[styles.section, { color: theme.textMuted }]}>Futuros Itens / Rank</Text>
-      <View style={[styles.shopCard, { backgroundColor: theme.cardAlt, borderColor: theme.border, borderWidth: 2 }]}>
-        <Text style={{ fontSize: 28 }}>🏆</Text>
-        <Text style={[styles.shopInfo, { color: theme.text }]}>Em breve</Text>
-        <Text style={[styles.shopHint, { color: theme.textMuted }]}>
-          Novos itens e recompensas de rank chegarão aqui.
-        </Text>
-      </View>
-    </SettingsScroll>
-  );
-}
-
 const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
@@ -925,29 +793,12 @@ const styles = StyleSheet.create({
     height: 36,
   },
   freezeCard: { borderRadius: 16, padding: 14, gap: 4 },
-  coinBalanceCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderRadius: 16,
-    padding: 14,
-  },
-  coinBalanceText: {
-    fontFamily: 'Inter-ExtraBold',
-    fontSize: 18,
-  },
   freezeInfo: { fontFamily: 'Inter-Bold', fontSize: 14 },
   freezeHint: {
     fontFamily: 'Inter-Regular',
     fontSize: 12,
     lineHeight: 16,
-  },  buyButton: {
-    borderRadius: 14,
-    paddingVertical: 14,
-    alignItems: 'center',
   },
-  buyButtonText: { fontFamily: 'Inter-Bold', fontSize: 15 },
   metasWrap: { flex: 1 },
   metasCard: {
     flexDirection: 'row',
@@ -984,31 +835,6 @@ const styles = StyleSheet.create({
   },
   button3d: {
     borderBottomWidth: 4,
-  },
-  shopCard: {
-    borderRadius: 16,
-    padding: 14,
-    gap: 4,
-  },
-  shopInfo: { fontFamily: 'Inter-Bold', fontSize: 14 },
-  shopHint: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  boostActiveText: {
-    fontFamily: 'Inter-ExtraBold',
-    fontSize: 14,
-    marginTop: 4,
-  },
-  potionRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 4,
-  },
-  potionRowButton: {
-    flex: 1,
-    marginTop: 4,
   },
   metasFab: {
     position: 'absolute',
