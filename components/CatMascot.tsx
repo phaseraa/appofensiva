@@ -29,7 +29,6 @@ const CLOVE_MESSAGES: Record<string, string[]> = {
   furious: ['GRRR! FURIOSA!', 'Minha ofensiva... TUDO POR CAUSA DE VOCÊ!', 'Só voltando com OFENSIVA!'],
 };
 
-const LONG_PRESS_MS = 350;
 const POSITION_KEY = '@catmascot_position_v1';
 
 // Altura ocupada pelo gato (o balão fica ao lado, não empilha).
@@ -58,7 +57,6 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
   const playerRef = useRef(player);
   playerRef.current = player;
   const [held, setHeld] = useState(false);
-  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dragGestureRef = useRef(false);
   const dragStartRef = useRef({ pageX: 0, pageY: 0, x: 0, y: 0 });
   const { width: windowWidth } = useWindowDimensions();
@@ -165,19 +163,6 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
     );
   };
 
-  const handleLongPress = (e: GestureResponderEvent) => {
-    dragGestureRef.current = true;
-    dragStartRef.current = {
-      pageX: e.nativeEvent.pageX,
-      pageY: e.nativeEvent.pageY,
-      x: dragX.value,
-      y: dragY.value,
-    };
-    rotateMessage();
-    setHeld(true);
-    heldScale.value = withSpring(1.08, { damping: 14, stiffness: 200 });
-  };
-
   const handleMove = (e: GestureResponderEvent) => {
     if (!dragGestureRef.current) return;
     const start = dragStartRef.current;
@@ -190,16 +175,11 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
   };
 
   const handleRelease = () => {
-    if (longPressTimer.current) {
-      clearTimeout(longPressTimer.current);
-      longPressTimer.current = null;
-    }
-    if (!held) return;
+    if (!dragGestureRef.current) return;
     setHeld(false);
     heldScale.value = withSpring(1, { damping: 14, stiffness: 200 });
-    if (dragGestureRef.current) {
-      persistPosition(dragX.value, dragY.value);
-    }
+    persistPosition(dragX.value, dragY.value);
+    dragGestureRef.current = false;
   };
 
   return (
@@ -231,10 +211,21 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
         >
           <Pressable
             onPress={handlePress}
-            onLongPress={handleLongPress}
             onPressOut={handleRelease}
             onPressMove={handleMove}
-            delayLongPress={LONG_PRESS_MS}
+            onStartShouldSetResponder={() => true}
+            onResponderGrant={(e) => {
+              dragGestureRef.current = true;
+              dragStartRef.current = {
+                pageX: e.nativeEvent.pageX,
+                pageY: e.nativeEvent.pageY,
+                x: dragX.value,
+                y: dragY.value,
+              };
+              rotateMessage();
+              setHeld(true);
+              heldScale.value = withSpring(1.08, { damping: 14, stiffness: 200 });
+            }}
             style={styles.catPressable}
           >
             <LottieView

@@ -127,8 +127,14 @@ export default function HojeScreen() {
     <View style={[styles.safe, { backgroundColor: theme.background }]}>
       {background}
       <View style={styles.contentLayer}>
-        <AppHeader onOpenSettings={() => setSettingsOpen(true)} />
-        <CloveMoodBadge onPress={() => router.navigate('/(tabs)/calendario')} />
+        <AppHeader
+          onOpenSettings={() => setSettingsOpen(true)}
+          topSlot={
+            <View style={styles.headerPill}>
+              <CloveMoodBadge onPress={() => router.navigate('/(tabs)/calendario')} />
+            </View>
+          }
+        />
 
         {loading ? null : activeHabits.length === 0 ? (
           <EmptyState theme={theme} />
@@ -243,6 +249,9 @@ const styles = StyleSheet.create({
     flex: 1,
     zIndex: 2,
     elevation: 2,
+  },
+  headerPill: {
+    alignItems: 'flex-start',
   },
   pathWrap: {
     flex: 1,

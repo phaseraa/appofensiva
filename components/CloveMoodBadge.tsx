@@ -6,15 +6,16 @@ interface CloveMoodBadgeProps {
   onPress: () => void;
 }
 
+// Pill compacta exibida dentro do cabeçalho, acima das pills de status.
 export function CloveMoodBadge({ onPress }: CloveMoodBadgeProps) {
-  const { cloveMood, moodStats, theme } = useHabitData();
+  const { cloveMood, moodStats } = useHabitData();
 
   const moodColor =
     cloveMood === 'animated'
-      ? theme.orange
+      ? '#FF9600'
       : cloveMood === 'neutral'
-        ? theme.blue
-        : theme.red;
+        ? '#1CB0F6'
+        : '#FF4B4B';
 
   return (
     <Pressable
@@ -23,10 +24,8 @@ export function CloveMoodBadge({ onPress }: CloveMoodBadgeProps) {
       style={({ pressed }) => [styles.badge, pressed && styles.pressed]}
     >
       <View style={[styles.dot, { backgroundColor: moodColor }]} />
-      <Text style={[styles.text, { color: theme.textMuted }]}>
-        Humor da Clove: <Text style={{ color: moodColor, fontFamily: 'Inter-Bold' }}>{MOOD_LABELS[cloveMood]}</Text>
-        {' · '}
-        {moodStats.animatedStreak}d
+      <Text style={styles.text}>
+        Humor da Clove · <Text style={{ color: moodColor }}>{moodStats.animatedStreak}d</Text>
       </Text>
     </Pressable>
   );
@@ -38,9 +37,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: 6,
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 2,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.35)',
   },
   pressed: {
     opacity: 0.7,
@@ -51,7 +53,8 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   text: {
-    fontFamily: 'Inter-SemiBold',
+    fontFamily: 'Inter-Bold',
     fontSize: 12,
+    color: '#FFFFFF',
   },
 });

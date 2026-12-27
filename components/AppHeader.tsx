@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -14,7 +14,7 @@ import { levelFromXp, levelProgressFromXp, XP_PER_LEVEL } from '@/lib/types';
 const FIRE_LIT = '#FF4B4B';
 const FIRE_OUT = '#9CA3AF';
 
-export function AppHeader({ onOpenSettings }: { onOpenSettings: () => void }) {
+export function AppHeader({ onOpenSettings, topSlot }: { onOpenSettings: () => void; topSlot?: ReactNode }) {
   const { data, streak, dayComplete, theme, isDark } = useHabitData();
   const level = levelFromXp(data.xp);
   const xpInLevel = levelProgressFromXp(data.xp);
@@ -57,6 +57,7 @@ export function AppHeader({ onOpenSettings }: { onOpenSettings: () => void }) {
           <Settings size={26} color={theme.text} />
         </Pressable>
       </View>
+      {topSlot}
       <View style={styles.statsRow}>
         <View style={[styles.statPill, { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
           <Animated.View style={lit && fireStyle}>
@@ -118,6 +119,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     marginTop: 10,
+  },
+  topSlot: {
+    marginTop: 8,
   },
   statPill: {
     flexDirection: 'row',

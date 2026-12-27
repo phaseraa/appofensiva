@@ -1,27 +1,16 @@
-import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, ScrollView } from 'react-native';
-import { Flame, ChevronLeft, ChevronRight, Snowflake, Zap, Star, Target } from 'lucide-react-native';
+import { Flame, Snowflake, Zap, Star, Target, CircleDollarSign, Trophy } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
-import { toDateKey, todayKey, monthName, weekdayShort, dayOfMonth } from '@/lib/date';
+import { todayKey, weekdayShort } from '@/lib/date';
 import { MOOD_LABELS } from '@/lib/clove';
 import { levelFromXp, XP_PER_TASK, XP_DAY_BONUS } from '@/lib/types';
 import type { CloveMood } from '@/lib/types';
 import { useAudioPlayer } from 'expo-audio';
 import LottieView from 'lottie-react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import meowSound from '@/assets/sounds/meow.mp3';
 
-interface Cell {
-  key: string;
-  day: number;
-  weekday: string;
-  inMonth: boolean;
-  complete: boolean;
-  frozen: boolean;
-  isToday: boolean;
-  mood: CloveMood | null;
-}
-
-const MOOD_CELL_COLORS: Record<CloveMood, string> = {
+const MOOD_DOT_STYLES: Record<CloveMood, string> = {
   animated: '#FF6B4A',
   neutral: '#1CB0F6',
   angry: '#FF3B30',
@@ -35,13 +24,6 @@ const CLOVE_TOP_TALK: Record<CloveMood, string> = {
   furious: 'GRRR! Devolva minha ofensiva!',
 };
 
-const MOOD_DOT_STYLES: Record<CloveMood, string> = {
-  animated: '#FF6B4A',
-  neutral: '#1CB0F6',
-  angry: '#FF3B30',
-  furious: '#991B1B',
-};
-
 export default function CalendarioScreen() {
   const {
     data,
@@ -50,67 +32,12 @@ export default function CalendarioScreen() {
     cloveMood,
     moodStats,
     streak,
+    streakGuaranteed,
+    dayComplete,
+    completedCount,
     activeHabits,
   } = useHabitData();
-  const now = new Date();
-  const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState(now.getMonth());
-  const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const player = useAudioPlayer(meowSound);
-
-  const cells = useMemo<Cell[]>(() => {
-    const first = new Date(year, month, 1);
-    const startOffset = first.getDay();
-    const start = new Date(year, month, 1 - startOffset);
-    const today = todayKey();
-    const result: Cell[] = [];
-    for (let i = 0; i < 42; i++) {
-      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-      const key = toDateKey(d);
-      const record = data.history.find((r) => r.date === key);
-      const complete =
-        !!record && activeHabits.length > 0 && activeHabits.every((h) => record.completedHabitIds.includes(h.id));
-      result.push({
-        key,
-        day: d.getDate(),
-        weekday: weekdayShort(key),
-        inMonth: d.getMonth() === month,
-        complete,
-        frozen: data.frozenDates.includes(key),
-        isToday: key === today,
-        mood: data.moodHistory[key] ?? null,
-      });
-    }
-    return result;
-  }, [year, month, data.history, activeHabits, data.frozenDates, data.moodHistory]);
-
-  const completeCount = cells.filter((c) => c.complete).length;
-  const frozenCount = cells.filter((c) => c.frozen).length;
-
-  const selectedRecord = selectedDay ? data.history.find((r) => r.date === selectedDay) : undefined;
-  const selectedDone = selectedRecord ? selectedRecord.completedHabitIds.length : 0;
-  const selectedComplete =
-    !!selectedRecord && activeHabits.length > 0 &&
-    activeHabits.every((h) => selectedRecord.completedHabitIds.includes(h.id));
-  const selectedMood: CloveMood | null = selectedDay ? data.moodHistory[selectedDay] ?? null : null;
-  const selectedIsToday = selectedDay === todayKey();
-
-  const prevMonth = () => {
-    if (month === 0) {
-      setMonth(11);
-      setYear(year - 1);
-    } else {
-      setMonth(month - 1);
-    }
-  };
-  const nextMonth = () => {
-    if (month === 11) {
-      setMonth(0);
-      setYear(year + 1);
-    } else {
-      setMonth(month + 1);
-    }
-  };
 
   const petClove = () => {
     try {
@@ -121,12 +48,19 @@ export default function CalendarioScreen() {
     }
   };
 
-  const selectedDateObj = selectedDay
-    ? (() => {
-        const [y, m, d] = selectedDay.split('-').map(Number);
-        return new Date(y, m - 1, d);
-      })()
-    : null;
+  const today = todayKey();
+  const xpHoje = dayComplete
+    ? activeHabits.length * XP_PER_TASK + XP_DAY_BONUS
+    : completedCount * XP_PER_TASK;
+  const coinsHoje = dayComplete ? activeHabits.length + 10 : completedCount;
+
+  const dayStatus = dayComplete
+    ? { title: 'Dia fechado com chave de ouro!', sub: 'Todas as metas de hoje concluídas.', color: theme.orange, icon: 'flame' as const }
+    : activeHabits.length === 0
+      ? { title: 'Nenhuma meta ativa', sub: 'Crie metas na aba Hoje para começar a ofensiva.', color: theme.blue, icon: 'snow' as const }
+      : { title: 'Dia em aberto', sub: `${completedCount}/${activeHabits.length} metas feitas — dá tempo!`, color: theme.blue, icon: 'target' as const };
+
+  const last7 = moodStats.recent;
 
   return (
     <View style={[styles.safe, { backgroundColor: theme.background }]}>
@@ -135,199 +69,172 @@ export default function CalendarioScreen() {
           <Text style={[styles.title, { color: theme.text }]}>Central da Clove</Text>
         </View>
 
-        {/* Clove no topo: fala conforme o humor + toque leve */}
-        <Pressable onPress={petClove} style={styles.cloveHero}>
-          <View style={styles.cloveBubbleWrap}>
-            <View style={[styles.cloveBubble, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.cloveBubbleText, { color: theme.text }]}>{CLOVE_TOP_TALK[cloveMood]}</Text>
+        {/* Destaque grande de ofensiva + badge/status da Clove */}
+        <Animated.View
+          entering={FadeInDown.duration(350)}
+          style={[
+            styles.hero,
+            {
+              backgroundColor: theme.primary,
+              shadowColor: '#000',
+              shadowOpacity: 0.18,
+              shadowRadius: 14,
+              shadowOffset: { width: 0, height: 6 },
+              elevation: 8,
+            },
+          ]}
+        >
+          <View style={styles.heroTop}>
+            <View style={styles.flameWrap}>
+              <Flame size={64} color={streak > 0 ? '#FF4B4B' : '#9CA3AF'} fill={streak > 0 ? theme.yellow : 'transparent'} />
             </View>
-          </View>
-          <LottieView
-            source={require('@/assets/animations/pookie.json')}
-            autoPlay
-            loop
-            style={styles.cloveLottie}
-          />
-        </Pressable>
-
-        {/* Calendário do mês, colorido pelo humor de cada dia */}
-        <View style={styles.monthRow}>
-          <Pressable hitSlop={8} onPress={prevMonth}>
-            <ChevronLeft size={26} color={theme.blue} />
-          </Pressable>
-          <Text style={[styles.monthLabel, { color: theme.text }]}>
-            {monthName(month)} de {year}
-          </Text>
-          <Pressable hitSlop={8} onPress={nextMonth}>
-            <ChevronRight size={26} color={theme.blue} />
-          </Pressable>
-        </View>
-
-        {loading ? null : (
-          <View style={styles.gridWrap}>
-            <View style={styles.weekRow}>
-              {cells.slice(0, 7).map((c) => (
-                <View key={`w-${c.key}`} style={styles.weekCell}>
-                  <Text style={[styles.weekLabel, { color: theme.textMuted }]}>{c.weekday}</Text>
-                </View>
-              ))}
-            </View>
-            <View style={styles.grid}>
-              {cells.map((cell) => {
-                const moodColor = cell.mood ? MOOD_CELL_COLORS[cell.mood] : null;
-                const selected = selectedDay === cell.key;
-                return (
-                  <Pressable
-                    key={cell.key}
-                    hitSlop={2}
-                    onPress={() => setSelectedDay(selected ? null : cell.key)}
-                    style={[
-                      styles.cell,
-                      moodColor && cell.inMonth && { backgroundColor: moodColor, borderRadius: 12 },
-                      cell.complete && { backgroundColor: theme.orange, borderRadius: 12 },
-                      cell.frozen && !cell.complete && !moodColor && { backgroundColor: theme.blueSoft, borderRadius: 12 },
-                      cell.isToday && !cell.complete && !moodColor && { borderWidth: 2, borderColor: theme.blue, borderRadius: 12 },
-                      selected && { borderWidth: 2, borderColor: theme.primary, borderRadius: 12 },
-                    ]}
-                  >
-                    {cell.complete ? (
-                      <Flame size={20} color="#FFFFFF" fill="#FFFFFF" />
-                    ) : cell.frozen && !moodColor ? (
-                      <Snowflake size={18} color={theme.blue} />
-                    ) : (
-                      <Text
-                        style={[
-                          styles.cellText,
-                          { color: theme.text },
-                          !cell.inMonth && { color: theme.track },
-                          moodColor && { color: '#FFFFFF' },
-                          cell.isToday && !moodColor && { color: theme.blue },
-                        ]}
-                      >
-                        {cell.day}
-                      </Text>
-                    )}
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {/* Resumo do dia tocado */}
-            {selectedDay && (
-              <View style={[styles.daySummary, { backgroundColor: theme.cardAlt, borderColor: theme.border }]}>
-                <Text style={[styles.daySummaryTitle, { color: theme.text }]}>
-                  {selectedIsToday ? 'Hoje' : `${dayOfMonth(selectedDay)} de ${selectedDateObj ? monthName(selectedDateObj.getMonth()) : ''}`}
-                </Text>
-                {activeHabits.length === 0 ? (
-                  <Text style={[styles.daySummaryLine, { color: theme.textMuted }]}>Nenhuma meta ativa nesse dia.</Text>
-                ) : (
-                  <>
-                    <Text style={[styles.daySummaryLine, { color: theme.text }]}>
-                      Metas feitas: {selectedDone}/{activeHabits.length}
-                    </Text>
-                    <Text style={[styles.daySummaryLine, { color: theme.text }]}>
-                      XP do dia: {selectedComplete ? activeHabits.length * XP_PER_TASK + XP_DAY_BONUS : selectedDone * XP_PER_TASK}
-                    </Text>
-                    <Text style={[styles.daySummaryLine, { color: selectedComplete ? theme.orange : theme.textMuted }]}>
-                      {selectedComplete
-                        ? 'Dia fechado com chave de ouro!'
-                        : selectedIsToday
-                          ? 'Dia ainda em aberto — dá tempo!'
-                          : 'Dia não fechado.'}
-                    </Text>
-                  </>
-                )}
-                {selectedMood && (
-                  <View style={styles.moodRow}>
-                    <View style={[styles.moodDot, { backgroundColor: MOOD_DOT_STYLES[selectedMood] }]} />
-                    <Text style={[styles.daySummaryLine, { color: theme.textMuted }]}>
-                      Humor da Clove: {MOOD_LABELS[selectedMood]}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            )}
-
-            <View style={styles.legend}>
-              <Flame size={16} color={theme.orange} fill={theme.orange} />
-              <Text style={[styles.legendText, { color: theme.textMuted }]}>
-                {completeCount === 0
-                  ? 'Dias com todas as metas concluídas aparecem com chama'
-                  : `${completeCount} ${completeCount === 1 ? 'dia perfeito' : 'dias perfeitos'} neste mês`}
+            <View style={styles.heroNumbers}>
+              <Text style={[styles.streakNumber, { color: '#FFFFFF' }]}>{streak}</Text>
+              <Text style={[styles.streakLabel, { color: 'rgba(255,255,255,0.85)' }]}>
+                {streak === 1 ? 'dia de ofensiva' : 'dias de ofensiva'}
               </Text>
             </View>
-            {frozenCount > 0 && (
-              <View style={styles.legend}>
-                <Snowflake size={16} color={theme.blue} />
-                <Text style={[styles.legendText, { color: theme.textMuted }]}>
-                  {frozenCount} {frozenCount === 1 ? 'dia protegido' : 'dias protegidos'} por bloqueio de ofensiva
+          </View>
+          <View style={styles.heroMoodRow}>
+            <View style={styles.avatarBox}>
+              <LottieView
+                source={require('@/assets/animations/pookie.json')}
+                autoPlay
+                loop
+                style={styles.cloveLottie}
+              />
+            </View>
+            <View style={styles.moodInfo}>
+              <View
+                style={[
+                  styles.moodBadge,
+                  { backgroundColor: MOOD_DOT_STYLES[cloveMood] },
+                ]}
+              >
+                <Text style={styles.moodBadgeText}>{MOOD_LABELS[cloveMood]}</Text>
+              </View>
+              <Text style={[styles.cloveTalk, { color: 'rgba(255,255,255,0.95)' }]}>
+                {CLOVE_TOP_TALK[cloveMood]}
+              </Text>
+            </View>
+          </View>
+        </Animated.View>
+
+        <Pressable onPress={petClove} hitSlop={8} style={styles.petHint}>
+          <Text style={[styles.petHintText, { color: theme.textMuted }]}>
+            Toque na Clove para fazer carinho
+          </Text>
+        </Pressable>
+
+        {/* Card de ação/status do dia */}
+        <View style={[styles.card, { backgroundColor: theme.cardAlt, borderColor: theme.border }]}>
+          <View style={styles.dayStatusRow}>
+            <View
+              style={[
+                styles.dayStatusIcon,
+                { backgroundColor: dayStatus.icon === 'flame' ? theme.orange : theme.blueSoft },
+              ]}
+            >
+              {dayStatus.icon === 'flame' ? (
+                <Flame size={22} color="#FFFFFF" fill="#FFFFFF" />
+              ) : dayStatus.icon === 'snow' ? (
+                <Snowflake size={22} color={theme.blue} />
+              ) : (
+                <Target size={22} color={theme.blue} />
+              )}
+            </View>
+            <View style={styles.dayStatusTextWrap}>
+              <Text style={[styles.dayStatusTitle, { color: theme.text }]}>{dayStatus.title}</Text>
+              <Text style={[styles.dayStatusSub, { color: theme.textMuted }]}>{dayStatus.sub}</Text>
+            </View>
+          </View>
+
+          {/* Mini-faixa dos últimos 7 dias */}
+          <View style={styles.weekStrip}>
+            {last7.map((r, i) => {
+              const isToday = r.date === today;
+              const animated = r.mood === 'animated';
+              return (
+                <View key={r.date} style={styles.weekDay}>
+                  <View
+                    style={[
+                      styles.weekDot,
+                      { backgroundColor: r.mood ? MOOD_DOT_STYLES[r.mood] : theme.track },
+                      animated && { backgroundColor: theme.orange },
+                      isToday && { borderWidth: 2, borderColor: theme.primary },
+                    ]}
+                  >
+                    {animated && <Flame size={12} color="#FFFFFF" fill="#FFFFFF" />}
+                  </View>
+                  <Text
+                    style={[
+                      styles.weekLabel,
+                      { color: theme.textMuted },
+                      isToday && { color: theme.text, fontFamily: 'Inter-ExtraBold' },
+                    ]}
+                  >
+                    {i === 6 ? 'Hoje' : weekdayShort(r.date)}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Resumo compacto: XP, moedas, recorde */}
+        {loading ? null : (
+          <View style={[styles.card, { backgroundColor: theme.cardAlt, borderColor: theme.border }]}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>Resumo</Text>
+            <View style={styles.summaryRow}>
+              <View style={styles.summaryItem}>
+                <Zap size={20} color={theme.yellow} fill={theme.yellow} />
+                <Text style={[styles.summaryValue, { color: theme.text }]}>{data.xp}</Text>
+                <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>XP total</Text>
+              </View>
+              <View style={styles.summaryItem}>
+                <CircleDollarSign size={20} color={theme.yellow} fill={theme.yellow} />
+                <Text style={[styles.summaryValue, { color: theme.text }]}>{data.cloveCoins}</Text>
+                <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>Clove Coins</Text>
+              </View>
+              <View style={styles.summaryItem}>
+                <Star size={20} color={theme.orange} fill={theme.orange} />
+                <Text style={[styles.summaryValue, { color: theme.text }]}>{levelFromXp(data.xp)}</Text>
+                <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>Nível</Text>
+              </View>
+            </View>
+            <View style={styles.xpHojeRow}>
+              <Text style={[styles.xpHojeText, { color: theme.textMuted }]}>
+                XP de hoje: <Text style={{ color: theme.text, fontFamily: 'Inter-ExtraBold' }}>{xpHoje}</Text>
+              </Text>
+              <View style={styles.recordRow}>
+                <Trophy size={16} color={theme.yellow} fill={theme.yellow} />
+                <Text style={[styles.xpHojeText, { color: theme.textMuted }]}>
+                  {' '}Recorde animada: <Text style={{ color: theme.text, fontFamily: 'Inter-ExtraBold' }}>{moodStats.bestStreak}d</Text>
                 </Text>
               </View>
-            )}
+            </View>
           </View>
         )}
 
-        {/* Histórico de humor */}
-        <View style={[styles.section, { backgroundColor: theme.cardAlt, borderColor: theme.border }]}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Humor da Clove</Text>
-          <View style={styles.statRow}>
-            <View style={styles.statBox}>
-              <Flame size={18} color={theme.orange} fill={theme.orange} />
-              <Text style={[styles.statValue, { color: theme.text }]}>{moodStats.animatedStreak}d</Text>
-              <Text style={[styles.statLabel, { color: theme.textMuted }]}>dias animada</Text>
-            </View>
-            <View style={styles.statBox}>
-              <Star size={18} color={theme.yellow} fill={theme.yellow} />
-              <Text style={[styles.statValue, { color: theme.text }]}>{moodStats.bestStreak}d</Text>
-              <Text style={[styles.statLabel, { color: theme.textMuted }]}>recorde</Text>
-            </View>
-          </View>
-          <View style={styles.recentRow}>
-            {moodStats.recent.map((r) => (
-              <View key={r.date} style={styles.recentDay}>
-                <View
-                  style={[
-                    styles.recentDot,
-                    { backgroundColor: r.mood ? MOOD_DOT_STYLES[r.mood] : theme.track },
-                  ]}
-                />
-                <Text style={[styles.recentLabel, { color: theme.textMuted }]}>
-                  {weekdayShort(r.date)}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        {/* Resumo compacto do perfil */}
-        <View style={[styles.section, { backgroundColor: theme.cardAlt, borderColor: theme.border }]}>
+        {/* Perfil compacto */}
+        <View style={[styles.card, { backgroundColor: theme.cardAlt, borderColor: theme.border }]}>
           <View style={styles.profileRow}>
-            <View style={[styles.avatarBox, { backgroundColor: theme.primarySoft }]}>
-              <Text style={styles.avatar}>{data.profile.avatar}</Text>
+            <View style={[styles.avatarBigBox, { backgroundColor: theme.primarySoft }]}>
+              <Text style={styles.avatarBig}>{data.profile.avatar}</Text>
             </View>
             <View style={styles.profileInfo}>
               <Text style={[styles.profileName, { color: theme.text }]}>{data.profile.name}</Text>
               <Text style={[styles.profileMeta, { color: theme.textMuted }]}>@{data.profile.username}</Text>
             </View>
-            <View style={styles.profileStats}>
-              <View style={styles.profileStat}>
-                <Zap size={18} color={theme.yellow} fill={theme.yellow} />
-                <Text style={[styles.profileStatText, { color: theme.text }]}>{data.xp}</Text>
-              </View>
-              <View style={styles.profileStat}>
-                <Star size={18} color={theme.orange} fill={theme.orange} />
-                <Text style={[styles.profileStatText, { color: theme.text }]}>{levelFromXp(data.xp)}</Text>
-              </View>
-              <View style={styles.profileStat}>
-                <Flame size={18} color={theme.red} fill={theme.red} />
-                <Text style={[styles.profileStatText, { color: theme.text }]}>{streak}</Text>
-              </View>
+            <View style={styles.profileStat}>
+              <Flame size={18} color={theme.red} fill={theme.red} />
+              <Text style={[styles.profileStatText, { color: theme.text }]}>{streak}</Text>
             </View>
           </View>
         </View>
 
         {/* Marcos de recompensa (Loja/Rank futuros) */}
-        <View style={[styles.section, { backgroundColor: theme.cardAlt, borderColor: theme.border }]}>
+        <View style={[styles.card, { backgroundColor: theme.cardAlt, borderColor: theme.border }]}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Marcos da Clove</Text>
           {[
             { label: '3 dias animada seguidos', done: moodStats.bestStreak >= 3, reward: 'Emblema Chama Jovem' },
@@ -352,6 +259,12 @@ export default function CalendarioScreen() {
             Em breve: resgate os emblemas na Loja e suba no Rank com a Clove.
           </Text>
         </View>
+
+        {streakGuaranteed && !dayComplete && activeHabits.length > 0 && (
+          <Text style={[styles.streakNote, { color: theme.textMuted }]}>
+            Sua ofensiva de {streak} dias segue garantida até o fim de hoje.
+          </Text>
+        )}
       </ScrollView>
     </View>
   );
@@ -373,117 +286,89 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter-ExtraBold',
     fontSize: 26,
   },
-  cloveHero: {
+  hero: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    borderRadius: 24,
+    padding: 20,
+  },
+  heroTop: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 4,
-    marginBottom: 8,
+    gap: 16,
   },
-  cloveBubbleWrap: {
+  flameWrap: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
     alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.18)',
   },
-  cloveBubble: {
-    borderRadius: 20,
-    borderWidth: 2,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    maxWidth: 260,
+  heroNumbers: {
+    flex: 1,
   },
-  cloveBubbleText: {
+  streakNumber: {
+    fontFamily: 'Inter-ExtraBold',
+    fontSize: 44,
+    lineHeight: 50,
+  },
+  streakLabel: {
     fontFamily: 'Inter-Bold',
     fontSize: 14,
-    lineHeight: 19,
-    textAlign: 'center',
+  },
+  heroMoodRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 16,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.25)',
+  },
+  avatarBox: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cloveLottie: {
-    width: 120,
-    height: 120,
-    marginTop: -10,
+    width: 60,
+    height: 60,
   },
-  monthRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginHorizontal: 16,
-    marginBottom: 12,
-  },
-  monthLabel: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 17,
-  },
-  gridWrap: {
-    padding: 16,
-  },
-  weekRow: {
-    flexDirection: 'row',
-    marginBottom: 4,
-  },
-  weekCell: {
+  moodInfo: {
     flex: 1,
-    alignItems: 'center',
-  },
-  weekLabel: {
-    fontFamily: 'Inter-Bold',
-    fontSize: 12,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  cell: {
-    width: '14.28%',
-    aspectRatio: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cellText: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 14,
-  },
-  daySummary: {
-    marginTop: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 14,
-    gap: 4,
-  },
-  daySummaryTitle: {
-    fontFamily: 'Inter-ExtraBold',
-    fontSize: 15,
-    marginBottom: 2,
-  },
-  daySummaryLine: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  moodRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 6,
-    marginTop: 2,
   },
-  moodDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+  moodBadge: {
+    alignSelf: 'flex-start',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
   },
-  legend: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 16,
-    justifyContent: 'center',
+  moodBadgeText: {
+    fontFamily: 'Inter-ExtraBold',
+    fontSize: 11,
+    color: '#FFFFFF',
   },
-  legendText: {
-    fontFamily: 'Inter-Regular',
+  cloveTalk: {
+    fontFamily: 'Inter-SemiBold',
     fontSize: 13,
     lineHeight: 18,
-    flex: 1,
-    flexShrink: 1,
   },
-  section: {
+  petHint: {
+    alignItems: 'center',
+    marginTop: 6,
+  },
+  petHintText: {
+    fontFamily: 'Inter-Regular',
+    fontSize: 11,
+  },
+  card: {
     marginHorizontal: 16,
-    marginTop: 16,
+    marginTop: 14,
     borderRadius: 18,
     borderWidth: 1,
     padding: 16,
@@ -493,54 +378,100 @@ const styles = StyleSheet.create({
     fontSize: 16,
     marginBottom: 10,
   },
-  statRow: {
+  dayStatusRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
   },
-  statBox: {
+  dayStatusIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayStatusTextWrap: {
+    flex: 1,
+  },
+  dayStatusTitle: {
+    fontFamily: 'Inter-ExtraBold',
+    fontSize: 15,
+  },
+  dayStatusSub: {
+    fontFamily: 'Inter-Regular',
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 2,
+  },
+  weekStrip: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 16,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(128,128,128,0.2)',
+  },
+  weekDay: {
+    alignItems: 'center',
+    gap: 4,
+  },
+  weekDot: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  weekLabel: {
+    fontFamily: 'Inter-SemiBold',
+    fontSize: 11,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+  },
+  summaryItem: {
     flex: 1,
     alignItems: 'center',
     gap: 2,
   },
-  statValue: {
+  summaryValue: {
     fontFamily: 'Inter-ExtraBold',
     fontSize: 18,
   },
-  statLabel: {
+  summaryLabel: {
+    fontFamily: 'Inter-Regular',
+    fontSize: 11,
+  },
+  xpHojeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(128,128,128,0.2)',
+  },
+  xpHojeText: {
     fontFamily: 'Inter-Regular',
     fontSize: 12,
   },
-  recentRow: {
+  recordRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 12,
-  },
-  recentDay: {
     alignItems: 'center',
-    gap: 4,
-  },
-  recentDot: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-  },
-  recentLabel: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 11,
   },
   profileRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  avatarBox: {
+  avatarBigBox: {
     width: 48,
     height: 48,
     borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatar: {
+  avatarBig: {
     fontSize: 24,
   },
   profileInfo: {
@@ -554,17 +485,14 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter-Regular',
     fontSize: 12,
   },
-  profileStats: {
-    flexDirection: 'row',
-    gap: 10,
-  },
   profileStat: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: 4,
   },
   profileStatText: {
     fontFamily: 'Inter-Bold',
-    fontSize: 13,
+    fontSize: 14,
   },
   milestone: {
     flexDirection: 'row',
@@ -592,5 +520,12 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter-Italic',
     fontSize: 12,
     marginTop: 8,
+  },
+  streakNote: {
+    fontFamily: 'Inter-Regular',
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: 12,
+    marginHorizontal: 24,
   },
 });
