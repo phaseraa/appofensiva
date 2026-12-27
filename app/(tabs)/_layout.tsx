@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
-import { Tabs, usePathname } from 'expo-router';
-import { Platform, View, StyleSheet, useWindowDimensions } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Tabs } from 'expo-router';
+import { Animated, Platform, Pressable, View, StyleSheet, useWindowDimensions } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated, {
+import Reanimated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -11,7 +11,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Cat, Flame } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
-import { useTabTransition } from '@/hooks/useTabTransition';
 
 function TabIcon({
   focused,
@@ -40,23 +39,66 @@ function TabIcon({
   }));
 
   return (
-    <Animated.View style={pulseStyle}>
+    <Reanimated.View style={pulseStyle}>
       <Icon size={22} color={String(color)} strokeWidth={focused ? 2.5 : 2} />
-    </Animated.View>
+    </Reanimated.View>
   );
 }
 
-// Cápsula Liquid Glass que desliza até o ícone ativo (renderizada atrás dele).
-function GlassIndicator({ activeIndex, barWidth }: { activeIndex: number; barWidth: number }) {
-  const position = useSharedValue(activeIndex);
+type TabDescriptor = {
+  Icon: typeof Flame;
+  label: string;
+  routeName: string;
+};
+
+const TABS: TabDescriptor[] = [
+  { Icon: Flame, label: 'Hoje', routeName: 'index' },
+  { Icon: Cat, label: 'Calendário', routeName: 'calendario' },
+];
+
+// Props que o expo-router entrega a uma tabBar customizada.
+type LiquidTabBarProps = {
+  state: {
+    index: number;
+    routes: { key: string; name: string }[];
+  };
+  navigateToTab: (routeKey: string) => void;
+};
+
+// Barra inferior Liquid Glass customizada: a cápsula ativa é UM ÚNICO
+// Animated.View absoluto que desliza em mola até a aba ativa (state.index).
+function LiquidTabBar({ state, navigateToTab }: LiquidTabBarProps) {
+  const { theme, isDark } = useHabitData();
+  const { width: windowWidth } = useWindowDimensions();
+  const [barWidth, setBarWidth] = useState(Math.max(windowWidth - 48, 0));
+
+  // Anim continua em useRef: nenhum re-render reinicia a mola no meio do gesto.
+  const position = useRef(new Animated.Value(state.index)).current;
+  const lastRouteRef = useRef(state.routes[state.index]?.key);
 
   useEffect(() => {
-    position.value = withSpring(activeIndex, { damping: 22, stiffness: 260 });
-  }, [activeIndex, position]);
+    const routeKey = state.routes[state.index]?.key;
+    if (routeKey === lastRouteRef.current) return;
+    lastRouteRef.current = routeKey;
+    Animated.spring(position, {
+      toValue: state.index,
+      stiffness: 260,
+      damping: 22,
+      useNativeDriver: true,
+    }).start();
+  }, [state.index, state.routes, position]);
 
-  const capsuleStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: position.value * (barWidth / TAB_COUNT) }],
-  }));
+  const capsuleStyle = {
+    transform: [
+      {
+        translateX: position.interpolate({
+          inputRange: [0, TAB_COUNT - 1],
+          outputRange: [0, (barWidth / TAB_COUNT) * (TAB_COUNT - 1)],
+          extrapolate: 'clamp',
+        }),
+      },
+    ],
+  };
 
   const glassBody =
     Platform.OS === 'web' ? (
@@ -66,32 +108,76 @@ function GlassIndicator({ activeIndex, barWidth }: { activeIndex: number; barWid
     );
 
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={[styles.capsule, { left: barWidth / (TAB_COUNT * 2) - CAPSULE_WIDTH / 2 }, capsuleStyle]}
+    <View
+      style={styles.bar}
+      onLayout={(e) => {
+        const w = e.nativeEvent.layout.width;
+        if (w > 0 && Math.abs(w - barWidth) > 0.5) setBarWidth(w);
+      }}
     >
-      {glassBody}
-      <LinearGradient
+      {Platform.OS === 'web' ? (
+        <View
+          style={[
+            styles.barGlass,
+            { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
+          ]}
+        />
+      ) : (
+        <BlurView
+          intensity={isDark ? 40 : 55}
+          tint={isDark ? 'dark' : 'light'}
+          style={[styles.barGlass, styles.barGlassBorder]}
+        />
+      )}
+
+      <Animated.View
         pointerEvents="none"
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
-        colors={['rgba(255,255,255,0.30)', 'rgba(255,255,255,0.00)']}
-        style={styles.capsuleSheen}
-      />
-      <View pointerEvents="none" style={styles.capsuleBorder} />
-    </Animated.View>
+        style={[
+          styles.capsule,
+          { left: barWidth / (TAB_COUNT * 2) - CAPSULE_WIDTH / 2 },
+          capsuleStyle,
+        ]}
+      >
+        {glassBody}
+        <LinearGradient
+          pointerEvents="none"
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          colors={['rgba(255,255,255,0.30)', 'rgba(255,255,255,0.00)']}
+          style={styles.capsuleSheen}
+        />
+        <View pointerEvents="none" style={styles.capsuleBorder} />
+      </Animated.View>
+
+      {TABS.map((tab, tabIndex) => {
+        const focused = state.index === tabIndex;
+        const color = focused ? theme.primary : theme.textMuted;
+        return (
+          <Pressable
+            key={tab.routeName}
+            accessibilityRole="button"
+            accessibilityState={focused ? { selected: true } : {}}
+            accessibilityLabel={tab.label}
+            style={styles.tabButton}
+            onPress={() => {
+              const route = state.routes[tabIndex];
+              if (route) navigateToTab(route.key);
+            }}
+          >
+            <TabIcon focused={focused} Icon={tab.Icon} color={color} />
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
 export default function TabsLayout() {
-  const { theme, isDark } = useHabitData();
-  const { width } = useWindowDimensions();
-  const pathname = usePathname();
-  const activeIndex = pathname.startsWith('/calendario') ? 1 : 0;
-  const barWidth = Math.max(width - 48, 0);
+  const { theme } = useHabitData();
 
   return (
     <Tabs
+      tabBar={(props) => <LiquidTabBar {...props} />}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: theme.primary,
@@ -100,62 +186,18 @@ export default function TabsLayout() {
           fontFamily: 'Inter-Bold',
           fontSize: 12,
         },
-        tabBarStyle: {
-          position: 'absolute',
-          bottom: 20,
-          left: 24,
-          right: 24,
-          height: 64,
-          paddingTop: 10,
-          paddingBottom: 10,
-          backgroundColor: 'transparent',
-          borderRadius: 34,
-          shadowColor: '#000',
-          shadowOpacity: 0.16,
-          shadowRadius: 18,
-          shadowOffset: { width: 0, height: 6 },
-          elevation: 12,
-        },
-        // Mesmo material do cabeçalho Liquid Glass: BlurView nativo, fallback em rgba na web.
-        tabBarBackground: () => (
-          <View style={styles.barWrap}>
-            {Platform.OS === 'web' ? (
-              <View
-                style={[
-                  styles.barGlass,
-                  { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
-                ]}
-              />
-            ) : (
-              <BlurView
-                intensity={isDark ? 40 : 55}
-                tint={isDark ? 'dark' : 'light'}
-                style={[styles.barGlass, styles.barGlassBorder]}
-              />
-            )}
-            <GlassIndicator activeIndex={activeIndex} barWidth={barWidth} />
-          </View>
-        ),
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
           title: 'Hoje',
-          tabBarLabelStyle: { display: 'none' },
-          tabBarIcon: ({ focused, color }) => (
-            <TabIcon focused={focused} Icon={Flame} color={color} />
-          ),
         }}
       />
       <Tabs.Screen
         name="calendario"
         options={{
           title: 'Calendário',
-          tabBarLabelStyle: { display: 'none' },
-          tabBarIcon: ({ focused, color }) => (
-            <TabIcon focused={focused} Icon={Cat} color={color} />
-          ),
         }}
       />
     </Tabs>
@@ -168,8 +210,21 @@ const CAPSULE_WIDTH = 54;
 const CAPSULE_HEIGHT = 38;
 
 const styles = StyleSheet.create({
-  barWrap: {
-    flex: 1,
+  bar: {
+    position: 'absolute',
+    bottom: 20,
+    left: 24,
+    right: 24,
+    height: BAR_HEIGHT,
+    paddingTop: 10,
+    paddingBottom: 10,
+    backgroundColor: 'transparent',
+    borderRadius: 34,
+    shadowColor: '#000',
+    shadowOpacity: 0.16,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 12,
   },
   barGlass: {
     flex: 1,
@@ -217,5 +272,10 @@ const styles = StyleSheet.create({
     borderRadius: CAPSULE_HEIGHT / 2,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.34)',
+  },
+  tabButton: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

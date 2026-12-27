@@ -1,9 +1,15 @@
-import { useEffect } from 'react';
-import { usePathname } from 'expo-router';
-import { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useCallback } from 'react';
+import { useFocusEffect, usePathname } from 'expo-router';
+import {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+  Easing,
+} from 'react-native-reanimated';
 
-// Transição Liquid Glass entre abas: fade curto + slide horizontal na
-// direção da aba clicada (esquerda/direita), tudo na UI thread.
+// Transição Liquid Glass entre abas: ao ganhar foco, o conteúdo raiz da tela
+// faz fade (0 → 1) + slide horizontal (±20 → 0) na direção da aba clicada,
+// com Animated.parallel na UI thread.
 export function useTabTransition(tabName: string, tabIndex: number) {
   const pathname = usePathname();
   const isActive =
@@ -14,13 +20,15 @@ export function useTabTransition(tabName: string, tabIndex: number) {
   const opacity = useSharedValue(1);
   const translateX = useSharedValue(0);
 
-  useEffect(() => {
-    if (!isActive) return;
-    opacity.value = 0;
-    translateX.value = tabIndex === 0 ? -18 : 18;
-    opacity.value = withTiming(1, { duration: 160 });
-    translateX.value = withTiming(0, { duration: 160 });
-  }, [isActive, tabIndex, opacity, translateX]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!isActive) return;
+      opacity.value = 0;
+      translateX.value = tabIndex === 0 ? -20 : 20;
+      opacity.value = withTiming(1, { duration: 180, easing: Easing.out(Easing.quad) });
+      translateX.value = withTiming(0, { duration: 180, easing: Easing.out(Easing.quad) });
+    }, [isActive, tabIndex, opacity, translateX])
+  );
 
   const transitionStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
