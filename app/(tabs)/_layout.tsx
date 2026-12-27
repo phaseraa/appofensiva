@@ -11,6 +11,7 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { Cat, Flame } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
+import { playTabSound } from '@/utils/playTabSound';
 
 function TabIcon({
   focused,
@@ -80,6 +81,7 @@ function LiquidTabBar({ state, navigateToTab }: LiquidTabBarProps) {
     const routeKey = state.routes[state.index]?.key;
     if (routeKey === lastRouteRef.current) return;
     lastRouteRef.current = routeKey;
+    void playTabSound();
     Animated.spring(position, {
       toValue: state.index,
       stiffness: 260,
@@ -88,12 +90,14 @@ function LiquidTabBar({ state, navigateToTab }: LiquidTabBarProps) {
     }).start();
   }, [state.index, state.routes, position]);
 
+  const tabWidth = (barWidth - 2 * BAR_PAD_X) / TAB_COUNT;
+
   const capsuleStyle = {
     transform: [
       {
         translateX: position.interpolate({
           inputRange: [0, TAB_COUNT - 1],
-          outputRange: [0, (barWidth / TAB_COUNT) * (TAB_COUNT - 1)],
+          outputRange: [0, tabWidth * (TAB_COUNT - 1)],
           extrapolate: 'clamp',
         }),
       },
@@ -117,16 +121,18 @@ function LiquidTabBar({ state, navigateToTab }: LiquidTabBarProps) {
     >
       {Platform.OS === 'web' ? (
         <View
+          pointerEvents="none"
           style={[
-            styles.barGlass,
-            { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
+            styles.barGlassFill,
+            { backgroundColor: 'rgba(255,255,255,0.14)' },
           ]}
         />
       ) : (
         <BlurView
+          pointerEvents="none"
           intensity={isDark ? 40 : 55}
           tint={isDark ? 'dark' : 'light'}
-          style={[styles.barGlass, styles.barGlassBorder]}
+          style={styles.barGlassFill}
         />
       )}
 
@@ -134,7 +140,7 @@ function LiquidTabBar({ state, navigateToTab }: LiquidTabBarProps) {
         pointerEvents="none"
         style={[
           styles.capsule,
-          { left: barWidth / (TAB_COUNT * 2) - CAPSULE_WIDTH / 2 },
+          { left: BAR_PAD_X, width: tabWidth },
           capsuleStyle,
         ]}
       >
@@ -204,10 +210,9 @@ export default function TabsLayout() {
   );
 }
 
-const BAR_HEIGHT = 64;
+const BAR_HEIGHT = 58;
+const BAR_PAD_X = 6;
 const TAB_COUNT = 2;
-const CAPSULE_WIDTH = 54;
-const CAPSULE_HEIGHT = 38;
 
 const styles = StyleSheet.create({
   bar: {
@@ -216,33 +221,36 @@ const styles = StyleSheet.create({
     left: 24,
     right: 24,
     height: BAR_HEIGHT,
-    paddingTop: 10,
-    paddingBottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: BAR_PAD_X,
     backgroundColor: 'transparent',
-    borderRadius: 34,
+    borderRadius: 29,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)',
+    overflow: 'hidden',
     shadowColor: '#000',
     shadowOpacity: 0.16,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 6 },
     elevation: 12,
   },
-  barGlass: {
-    flex: 1,
-    borderRadius: 34,
+  barGlassFill: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    borderRadius: 29,
     overflow: 'hidden',
-  },
-  barGlassBorder: {
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.28)',
   },
   capsule: {
     position: 'absolute',
-    top: (BAR_HEIGHT - CAPSULE_HEIGHT) / 2,
-    width: CAPSULE_WIDTH,
-    height: CAPSULE_HEIGHT,
-    borderRadius: CAPSULE_HEIGHT / 2,
+    top: 5,
+    bottom: 5,
+    borderRadius: 24,
     overflow: 'hidden',
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: 'rgba(255,255,255,0.16)',
     shadowColor: '#000000',
     shadowOpacity: 0.18,
     shadowRadius: 8,
@@ -261,7 +269,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     top: 0,
-    height: CAPSULE_HEIGHT / 2,
+    height: 24,
   },
   capsuleBorder: {
     position: 'absolute',
@@ -269,12 +277,13 @@ const styles = StyleSheet.create({
     right: 0,
     top: 0,
     bottom: 0,
-    borderRadius: CAPSULE_HEIGHT / 2,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.34)',
   },
   tabButton: {
     flex: 1,
+    height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
   },
