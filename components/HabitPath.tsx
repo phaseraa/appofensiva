@@ -41,6 +41,7 @@ export type PathEntry = PathItem | ChestItem;
 interface HabitPathProps {
   entries: PathEntry[];
   theme: ThemeColors;
+  isDark: boolean;
   isChestOpen: (key: string) => boolean;
   openChest: (key: string) => void;
   requestComplete: (id: string) => void;
@@ -73,6 +74,7 @@ const CONNECTOR_HEIGHT = 44;
 export function HabitPath({
   entries,
   theme,
+  isDark,
   isChestOpen,
   openChest,
   requestComplete,
@@ -104,6 +106,7 @@ export function HabitPath({
                 prevSway={swayFor(index - 1)}
                 nextSway={sway}
                 theme={theme}
+                isDark={isDark}
               />
             ) : null;
 
@@ -160,10 +163,12 @@ function PathConnector({
   prevSway,
   nextSway,
   theme,
+  isDark,
 }: {
   prevSway: number;
   nextSway: number;
   theme: ThemeColors;
+  isDark: boolean;
 }) {
   const center = TRAIL_WIDTH / 2;
   const prevX = center + prevSway;
@@ -179,7 +184,7 @@ function PathConnector({
       <Svg width={TRAIL_WIDTH} height={CONNECTOR_HEIGHT}>
         <Path
           d={d}
-          stroke={theme.track}
+          stroke={isDark ? 'rgba(255, 255, 255, 0.40)' : theme.track}
           strokeWidth={3}
           strokeLinecap="round"
           strokeDasharray="1 9"
@@ -318,7 +323,7 @@ const styles = StyleSheet.create({
   },
   content: {
     alignItems: 'center',
-    paddingBottom: 32,
+    paddingBottom: 120,
     paddingTop: 190,
   },
   connector: {

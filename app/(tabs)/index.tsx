@@ -145,6 +145,7 @@ export default function HojeScreen() {
               <HabitPath
                 entries={entries}
                 theme={theme}
+                isDark={isDark}
                 isChestOpen={isChestOpen}
                 openChest={(key) => {
                   openChest(key);
