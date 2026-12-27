@@ -105,14 +105,14 @@ export default function CalendarioScreen() {
             </View>
           </View>
           <View style={styles.heroMoodRow}>
-            <View style={styles.avatarBox}>
+            <Pressable onPress={petClove} hitSlop={8} style={styles.avatarBox}>
               <LottieView
                 source={require('@/assets/animations/pookie.json')}
                 autoPlay
                 loop
                 style={styles.cloveLottie}
               />
-            </View>
+            </Pressable>
             <View style={styles.moodInfo}>
               <View
                 style={[
@@ -120,7 +120,7 @@ export default function CalendarioScreen() {
                   { backgroundColor: MOOD_DOT_STYLES[cloveMood] },
                 ]}
               >
-                <Text style={styles.moodBadgeText}>{MOOD_LABELS[cloveMood]}</Text>
+                <Text style={styles.moodBadgeText}>Humor: {MOOD_LABELS[cloveMood]}</Text>
               </View>
               <Text style={[styles.cloveTalk, { color: 'rgba(255,255,255,0.95)' }]}>
                 {CLOVE_TOP_TALK[cloveMood]}
@@ -129,11 +129,11 @@ export default function CalendarioScreen() {
           </View>
         </Animated.View>
 
-        <Pressable onPress={petClove} hitSlop={8} style={styles.petHint}>
+        <View style={styles.petHint}>
           <Text style={[styles.petHintText, { color: theme.textMuted }]}>
             Toque na Clove para fazer carinho
           </Text>
-        </Pressable>
+        </View>
 
         {/* Card de ação/status do dia */}
         <View style={[styles.card, { backgroundColor: theme.cardAlt, borderColor: theme.border }]}>
