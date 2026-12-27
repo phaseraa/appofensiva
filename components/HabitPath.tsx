@@ -25,6 +25,7 @@ import Animated, {
 import { Check, ChevronDown } from 'lucide-react-native';
 import Svg, { Path } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
+import { playTabSound } from '@/utils/playTabSound';
 import type { ThemeColors } from '@/lib/theme';
 import { ChestNode } from './ChestNode';
 
@@ -189,6 +190,7 @@ export function HabitPath({
                       blockDone && !opened
                         ? () => {
                             showTooltip(`chest-${entry.chestKey}`);
+                            playTabSound();
                             openChest(entry.chestKey);
                           }
                         : undefined
@@ -212,6 +214,7 @@ export function HabitPath({
                   onPress={() => {
                     if (entry.done) return;
                     showTooltip(entry.habit.id);
+                    playTabSound();
                     requestComplete(entry.habit.id);
                   }}
                 />

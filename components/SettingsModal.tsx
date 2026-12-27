@@ -61,26 +61,28 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
             })}
           </View>
 
-          {tab === 'perfil' && <PerfilTab />}
+          {tab === 'perfil' && (
+            <>
+              <PerfilTab />
+              <View style={[styles.dangerZone, { borderColor: theme.red }]}>
+                <View style={styles.dangerHeader}>
+                  <AlertTriangle size={16} color={theme.red} />
+                  <Text style={[styles.dangerTitle, { color: theme.red }]}>Zona de Perigo</Text>
+                </View>
+                <Text style={[styles.dangerHint, { color: theme.textMuted }]}>
+                Ações irreversíveis. Leia com atenção antes de confirmar.
+                </Text>
+                <Pressable
+                  style={[styles.dangerButton, { borderColor: theme.red }]}
+                  onPress={() => setResetConfirmOpen(true)}
+                >
+                  <Text style={[styles.dangerButtonText, { color: theme.red }]}>Resetar app e dados</Text>
+                </Pressable>
+              </View>
+            </>
+          )}
           {tab === 'aparencia' && <AparenciaTab />}
           {tab === 'metas' && <MetasTab onClose={onClose} />}
-
-          <View style={[styles.dangerZone, { borderColor: theme.red }]}
-          >
-            <View style={styles.dangerHeader}>
-              <AlertTriangle size={16} color={theme.red} />
-              <Text style={[styles.dangerTitle, { color: theme.red }]}>Zona de Perigo</Text>
-            </View>
-            <Text style={[styles.dangerHint, { color: theme.textMuted }]}>
-            Ações irreversíveis. Leia com atenção antes de confirmar.
-            </Text>
-            <Pressable
-              style={[styles.dangerButton, { borderColor: theme.red }]}
-              onPress={() => setResetConfirmOpen(true)}
-            >
-              <Text style={[styles.dangerButtonText, { color: theme.red }]}>Resetar app e dados</Text>
-            </Pressable>
-          </View>
         </Pressable>
       </Pressable>
 
