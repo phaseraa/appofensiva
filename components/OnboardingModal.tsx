@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View, Image } from 'react-native';
+import { useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Image } from 'react-native';
 import LottieView from 'lottie-react-native';
 import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { Check, Flame, Trash2 } from 'lucide-react-native';
@@ -16,25 +16,19 @@ const SLIDES = [
 export function OnboardingModal() {
   const { data, loading, theme, addHabit, removeHabit, setOnboarded } = useHabitData();
   const [step, setStep] = useState(0);
-  const [iconIndex, setIconIndex] = useState(0);
+  const [icon, setIcon] = useState<(typeof HABIT_ICONS)[number]>(HABIT_ICONS[0]);
+  const [color, setColor] = useState<string>(HABIT_COLORS[0]);
   const [name, setName] = useState('');
 
   const visible = !loading && !data.onboarded;
   const isIntro = step < SLIDES.length;
   const canFinish = data.habits.length > 0;
 
-  const icon = HABIT_ICONS[iconIndex];
-  const color = useMemo(
-    () => HABIT_COLORS[data.habits.length % HABIT_COLORS.length],
-    [data.habits.length]
-  );
-
   const handleAdd = () => {
     const trimmed = name.trim();
     if (!trimmed) return;
     addHabit(trimmed, icon, color);
     setName('');
-    setIconIndex((i) => (i + 1) % HABIT_ICONS.length);
   };
 
   const slide = SLIDES[step];
@@ -106,10 +100,11 @@ export function OnboardingModal() {
               Cadastre suas primeiras metas obrigatórias. Você pode ajustá-las depois na aba Metas.
             </Text>
 
+            <ScrollView style={styles.setupScroll} contentContainerStyle={styles.setupScrollContent} showsVerticalScrollIndicator={false} nestedScrollEnabled>
             <View style={[styles.formCard, { backgroundColor: theme.cardAlt, borderColor: theme.border }]}>
               <Pressable
-                style={[styles.iconPicker, { backgroundColor: `${theme.primary}22` }]}
-                onPress={() => setIconIndex((i) => (i + 1) % HABIT_ICONS.length)}
+                style={[styles.iconPicker, { backgroundColor: `${color}22` }]}
+                onPress={() => setIcon((HABIT_ICONS[(HABIT_ICONS.indexOf(icon) + 1) % HABIT_ICONS.length]))}
               >
                 <Image source={iconSource(icon)} style={styles.iconPickerImage} resizeMode="contain" />
               </Pressable>
@@ -122,6 +117,38 @@ export function OnboardingModal() {
                 onSubmitEditing={handleAdd}
               />
             </View>
+            <Text style={[styles.pickerLabel, { color: theme.textMuted }]}>Ícone</Text>
+            <View style={styles.iconRow}>
+              {HABIT_ICONS.map((i) => (
+                <Pressable
+                  key={i}
+                  style={[
+                    styles.iconOption,
+                    { borderColor: theme.border, backgroundColor: theme.cardAlt },
+                    icon === i && { borderColor: theme.primary, backgroundColor: theme.primarySoft },
+                  ]}
+                  onPress={() => setIcon(i)}
+                >
+                  <Image source={iconSource(i)} style={styles.iconOptionImage} resizeMode="contain" />
+                </Pressable>
+              ))}
+            </View>
+
+            <Text style={[styles.pickerLabel, { color: theme.textMuted }]}>Cor</Text>
+            <View style={styles.colorRow}>
+              {HABIT_COLORS.map((c) => (
+                <Pressable
+                  key={c}
+                  style={[
+                    styles.colorDot,
+                    { backgroundColor: c },
+                    color === c && { borderWidth: 3, borderColor: theme.text },
+                  ]}
+                  onPress={() => setColor(c)}
+                />
+              ))}
+            </View>
+
             <Pressable
               style={[styles.addButton, { backgroundColor: theme.primarySoft, borderColor: theme.primary }]}
               onPress={handleAdd}
@@ -151,11 +178,12 @@ export function OnboardingModal() {
                 ))}
               </Animated.View>
             )}
+            </ScrollView>
 
-            <View style={styles.footerBtns}>
+            <View style={[styles.footerBtns, styles.setupFooter]}>
               {canFinish ? (
                 <Pressable
-                  style={[styles.primaryBtn, { backgroundColor: theme.primary }]}
+                  style={[styles.primaryBtn, styles.startBtn, { backgroundColor: theme.primary }]}
                   onPress={() => setOnboarded()}
                 >
                   <Check size={20} color={theme.onPrimary} strokeWidth={3} />
@@ -272,6 +300,12 @@ const styles = StyleSheet.create({
     marginTop: 6,
     marginBottom: 16,
   },
+  setupScroll: {
+    flex: 1,
+  },
+  setupScrollContent: {
+    paddingBottom: 8,
+  },
   formCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -281,6 +315,36 @@ const styles = StyleSheet.create({
     padding: 12,
     marginBottom: 12,
   },
+  pickerLabel: {
+    fontFamily: 'Inter-Bold',
+    fontSize: 13,
+    marginBottom: 6,
+  },
+  iconRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingBottom: 4,
+    marginBottom: 8,
+  },
+  iconOption: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconOptionImage: {
+    width: '75%',
+    height: '75%',
+  },
+  colorRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 12,
+  },
+  colorDot: { width: 36, height: 36, borderRadius: 18 },
   iconPicker: {
     width: 48,
     height: 48,
@@ -311,7 +375,6 @@ const styles = StyleSheet.create({
   },
   habitList: {
     gap: 8,
-    flex: 1,
   },
   habitRow: {
     flexDirection: 'row',
@@ -340,5 +403,15 @@ const styles = StyleSheet.create({
   skipBtn: {
     alignItems: 'center',
     paddingVertical: 14,
+  },
+  setupFooter: {
+    justifyContent: 'space-between',
+  },
+  startBtn: {
+    paddingHorizontal: 20,
+    minWidth: 140,
+    flexShrink: 0,
+    flex: 1,
+    maxWidth: 240,
   },
 });
