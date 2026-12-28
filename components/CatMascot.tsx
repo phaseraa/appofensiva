@@ -13,6 +13,7 @@ import LottieView from 'lottie-react-native';
 import { useAudioPlayer } from 'expo-audio';
 import type { ThemeColors } from '@/lib/theme';
 import meowSound from '@/assets/sounds/meow.mp3';
+import { useTutorialTarget } from '@/hooks/useTutorialTargets';
 
 export type CatMood = 'idle' | 'worried' | 'celebrating';
 
@@ -60,6 +61,7 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
   const dragGestureRef = useRef(false);
   const dragStartRef = useRef({ pageX: 0, pageY: 0, x: 0, y: 0 });
   const { width: windowWidth } = useWindowDimensions();
+  const mascotRef = useTutorialTarget('mascot');
 
   useEffect(() => {
     breathe.value = withRepeat(
@@ -186,6 +188,7 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
     <View pointerEvents="box-none" style={styles.wrap}>
       <Animated.View
         pointerEvents="box-none"
+        ref={mascotRef}
         style={[
           styles.catWrap,
           {

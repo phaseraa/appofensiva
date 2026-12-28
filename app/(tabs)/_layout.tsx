@@ -13,6 +13,7 @@ import { Cat, Flame, ShoppingBag } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useHabitData } from '@/hooks/useHabitData';
 import { playTabSound } from '@/utils/playTabSound';
+import { useTutorialTarget } from '@/hooks/useTutorialTargets';
 
 function TabIcon({
   focused,
@@ -72,6 +73,8 @@ type LiquidTabBarProps = {
 // Animated.View absoluto que desliza em mola até a aba ativa (state.index).
 function LiquidTabBar({ state, navigateToTab }: LiquidTabBarProps) {
   const { theme, isDark } = useHabitData();
+  const catTabRef = useTutorialTarget('tab-calendario');
+  const shopTabRef = useTutorialTarget('tab-loja');
   const { width: windowWidth } = useWindowDimensions();
   const [barWidth, setBarWidth] = useState(Math.max(windowWidth - 48, 0));
 
@@ -164,9 +167,12 @@ function LiquidTabBar({ state, navigateToTab }: LiquidTabBarProps) {
       {TABS.map((tab, tabIndex) => {
         const focused = state.index === tabIndex;
         const color = focused ? theme.primary : theme.textMuted;
+        const tutorialRef =
+          tab.routeName === 'calendario' ? catTabRef : tab.routeName === 'loja' ? shopTabRef : undefined;
         return (
           <Pressable
             key={tab.routeName}
+            ref={tutorialRef}
             accessibilityRole="button"
             accessibilityState={focused ? { selected: true } : {}}
             accessibilityLabel={tab.label}

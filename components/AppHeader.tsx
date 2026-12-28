@@ -11,6 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Settings, Flame, Zap } from 'lucide-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
+import { useTutorialTarget } from '@/hooks/useTutorialTargets';
 import { levelProgressFromXp, XP_PER_LEVEL } from '@/lib/types';
 
 const FIRE_LIT = '#FF4B4B';
@@ -18,6 +19,7 @@ const FIRE_OUT = '#9CA3AF';
 
 export function AppHeader({ onOpenSettings }: { onOpenSettings: () => void }) {
   const { data, streak, dayComplete, theme, isDark } = useHabitData();
+  const statsRef = useTutorialTarget('header-stats');
   const insets = useSafeAreaInsets();
   const headerTopInset = Math.max(insets.top, 12) + 10;
   const xpInLevel = levelProgressFromXp(data.xp);
@@ -69,7 +71,7 @@ export function AppHeader({ onOpenSettings }: { onOpenSettings: () => void }) {
           style={[StyleSheet.absoluteFill, styles.glassFill, { borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }]}
         />
       )}
-      <View style={styles.statsRow}>
+      <View style={styles.statsRow} ref={statsRef}>
         <View style={[styles.statPill, glass ?? { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
           <Animated.View style={lit && fireStyle}>
             <Flame

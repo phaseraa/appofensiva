@@ -14,6 +14,7 @@ import { HabitDataProvider } from '@/hooks/useHabitData';
 import { FontPreferenceProvider } from '@/hooks/useFontPreference';
 import { WallpaperProvider } from '@/hooks/useWallpaperPreference';
 import { RootErrorBoundary } from '@/components/RootErrorBoundary';
+import { TutorialTargetsProvider } from '@/hooks/useTutorialTargets';
 
 SplashScreen.preventAutoHideAsync().catch(() => {
   // Sem splash gerenciado (ex.: APK sem expo-splash-screen nativo): segue o fluxo.
@@ -46,13 +47,15 @@ export default function RootLayout() {
     <RootErrorBoundary>
       <FontPreferenceProvider>
         <WallpaperProvider>
-          <HabitDataProvider>
-            <Stack screenOptions={{ headerShown: false }}>
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="+not-found" />
-            </Stack>
-            <StatusBar style="auto" />
-          </HabitDataProvider>
+          <TutorialTargetsProvider>
+            <HabitDataProvider>
+              <Stack screenOptions={{ headerShown: false }}>
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="+not-found" />
+              </Stack>
+              <StatusBar style="auto" />
+            </HabitDataProvider>
+          </TutorialTargetsProvider>
         </WallpaperProvider>
       </FontPreferenceProvider>
     </RootErrorBoundary>

@@ -29,6 +29,7 @@ import { playTabSound } from '@/utils/playTabSound';
 import { buttonSources, iconSource } from '@/lib/taskMedia';
 import type { ThemeColors } from '@/lib/theme';
 import { ChestNode } from './ChestNode';
+import { useTutorialTarget } from '@/hooks/useTutorialTargets';
 
 interface PathItem {
   type: 'habit';
@@ -85,6 +86,7 @@ export function HabitPath({
   requestComplete,
 }: HabitPathProps) {
   const listRef = useRef<ScrollViewInstance | null>(null);
+  const firstNodeRef = useTutorialTarget('path-first-node');
   const [showDownHint, setShowDownHint] = useState(false);
   const [activeTooltipId, setActiveTooltipId] = useState<string | null>(null);
   const tooltipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -178,7 +180,7 @@ export function HabitPath({
           }
 
           return (
-            <View key={entry.habit.id}>
+            <View key={entry.habit.id} ref={index === 0 ? firstNodeRef : undefined}>
               {connector}
               <View style={styles.row}>
                 <PathNode
