@@ -8,7 +8,7 @@ import {
   type GestureResponderEvent,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Animated, { FadeIn, useSharedValue, withRepeat, withSpring, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, useSharedValue, withSpring, withSequence, withTiming } from 'react-native-reanimated';
 import LottieView from 'lottie-react-native';
 import { useAudioPlayer } from 'expo-audio';
 import type { ThemeColors } from '@/lib/theme';
@@ -48,12 +48,17 @@ const CLOVE_MESSAGES: Record<string, string[]> = {
 
 const POSITION_KEY = '@catmascot_position_v1';
 
+// Tamanho contido da Clove: mesmo box para todos os humores, sem vazar
+// para cima (barra amarela) nem cobrir a trilha.
+const CAT_SIZE = 80;
+// Proporção original das animações: 400x320 (5:4).
+const CAT_LOTTIE_HEIGHT = 64;
 // Altura ocupada pelo gato (o balão fica ao lado, não empilha).
-const WRAP_HEIGHT = 150;
+const WRAP_HEIGHT = CAT_SIZE;
 // O overlay do mascote fica a 60px do topo da área útil (logo abaixo da linha
 // de humor); o limite de arraste evita encostar no cabeçalho.
 const OVERLAY_TOP = 60;
-const MIN_DRAG_Y = -55;
+const MIN_DRAG_Y = -20;
 
 interface CatMascotProps {
   mood: CatMood;
@@ -67,7 +72,6 @@ interface CatMascotProps {
 }
 
 export function CatMascot({ mood, theme, containerHeight, cloveMood, celebratePulse }: CatMascotProps) {
-  const breathe = useSharedValue(1);
   const shakeX = useSharedValue(0);
   const dragX = useSharedValue(0);
   const dragY = useSharedValue(0);
@@ -87,14 +91,6 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood, celebratePu
   const happyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { width: windowWidth } = useWindowDimensions();
   const mascotRef = useTutorialTarget('mascot');
-
-  useEffect(() => {
-    breathe.value = withRepeat(
-      withSpring(1.04, { damping: 12, stiffness: 60 }),
-      -1,
-      true
-    );
-  }, [breathe]);
 
   // Feliz temporário: 2 ciclos aproximados após concluir meta/resgatar presente.
   useEffect(() => {
@@ -163,9 +159,9 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood, celebratePu
   }, [mood, cloveMood]);
 
   const clampBounds = useCallback((): { maxX: number; minY: number; maxY: number } => {
-    // O balão agora fica ao lado do gato: reserva ~165px à direita do gato
-    // para o balão não sair da tela.
-    const maxX = Math.max(0, windowWidth / 2 - 85 - 165);
+    // O balão agora fica ao lado do gato: reserva o gato (80px) + balão
+    // (~165px) a partir do centro para o balão não sair da tela.
+    const maxX = Math.max(0, windowWidth / 2 - CAT_SIZE / 2 - 165);
     const minY = MIN_DRAG_Y;
     const maxY = Math.max(minY, containerHeight - OVERLAY_TOP - WRAP_HEIGHT);
     return { maxX, minY, maxY };
@@ -269,7 +265,7 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood, celebratePu
             transform: [
               { translateX: dragX },
               { translateY: dragY },
-              { scale: breathe.value },
+              { scale: 1 },
             ],
           },
         ]}
@@ -313,6 +309,7 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood, celebratePu
                 autoPlay
                 loop={animMood !== 'miando'}
                 onAnimationFinish={animMood === 'miando' ? () => setIsMeowing(false) : undefined}
+                resizeMode="contain"
                 style={styles.catLottie}
               />
             </Animated.View>
@@ -379,17 +376,17 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '45deg' }],
   },
   catWrap: {
-    width: 150,
-    height: 150,
+    width: CAT_SIZE,
+    height: CAT_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
   },
   catPressableWrap: {
-    width: 150,
-    height: 150,
+    width: CAT_SIZE,
+    height: CAT_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 75,
+    borderRadius: CAT_SIZE / 2,
     borderWidth: 2,
     borderColor: 'transparent',
   },
@@ -403,20 +400,22 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   catPressable: {
-    width: 150,
-    height: 120,
+    width: CAT_SIZE,
+    height: CAT_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   catLottieWrap: {
-    width: 150,
-    height: 120,
+    width: CAT_SIZE,
+    height: CAT_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
-  // Proporção original das animações: 400x320.
+  // Mesmo box para todos os humores, na proporção 400x320 sem distorcer.
   catLottie: {
-    width: 150,
-    height: 120,
+    width: CAT_SIZE,
+    height: CAT_LOTTIE_HEIGHT,
   },
 });

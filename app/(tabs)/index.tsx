@@ -377,7 +377,8 @@ const styles = StyleSheet.create({
   },
   mascotOverlay: {
     position: 'absolute',
-    top: 5,
+    // Clove (80px) cabe limpa abaixo da barra amarela de progresso.
+    top: 68,
     left: 0,
     right: 0,
     alignItems: 'center',
