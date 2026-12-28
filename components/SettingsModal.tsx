@@ -6,7 +6,7 @@ import Slider from '@react-native-community/slider';
 import LottieView from 'lottie-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
 import { useWallpaper, WALLPAPER_OPTIONS } from '@/hooks/useWallpaperPreference';
-import { HABIT_COLORS, HABIT_ICONS, type Habit } from '@/lib/types';
+import { ADJUST_PASS_COST, HABIT_COLORS, HABIT_ICONS, type Habit } from '@/lib/types';
 import { iconSource } from '@/lib/taskMedia';
 
 type SettingsTab = 'perfil' | 'aparencia' | 'metas';
@@ -400,11 +400,17 @@ function AparenciaTab() {
   );
 }
 
-function MetasTab({ onClose }: { onClose: () => void }) {
-  const { data, loading, theme, addHabit, editHabit, removeHabit, moveHabit, weekLocked, weekKey, lockWeek } = useHabitData();
+function MetasTab({ onClose, weekEventPulse }: { onClose: () => void; weekEventPulse?: (event: 'locked' | 'adjust') => void }) {
+  const {
+    data, loading, theme, addHabit, editHabit, removeHabit, moveHabit,
+    weekLocked, weekKey, lockWeek, weekPathStatus, weekRhythm, adjustPassUsed, useAdjustPass,
+  } = useHabitData();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Habit | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [passOpen, setPassOpen] = useState(false);
+  const [passHabit, setPassHabit] = useState<Habit | null>(null);
+  const [passDraft, setPassDraft] = useState<Draft | null>(null);
 
   const openNew = () => setDraft(emptyDraft);
   const openEdit = (habit: Habit) =>
@@ -427,6 +433,7 @@ function MetasTab({ onClose }: { onClose: () => void }) {
   const generateWeek = () => {
     if (data.habits.length === 0) return;
     lockWeek();
+    weekEventPulse?.('locked');
     setGenerating(true);
     setTimeout(() => {
       setGenerating(false);
@@ -435,6 +442,7 @@ function MetasTab({ onClose }: { onClose: () => void }) {
   };
 
   const canEdit = !weekLocked;
+  const passAvailable = weekPathStatus === 'locked' && !adjustPassUsed;
 
   return (
     <View style={styles.metasWrap}>
@@ -443,7 +451,9 @@ function MetasTab({ onClose }: { onClose: () => void }) {
         <View style={[styles.weekLockBanner, { backgroundColor: theme.blueSoft, borderColor: theme.border }]}
         >
           <Text style={[styles.weekLockText, { color: theme.textMuted }]} numberOfLines={2}>
-            Semana ativa 🔒 As metas estão trancadas até a próxima virada (domingo).
+            {weekPathStatus === 'locked'
+              ? 'Caminho selado 🔒 Mudanças nas metas valem só para a próxima semana.'
+              : 'Semana ativa 🔒 As metas estão trancadas até a próxima virada (domingo).'}
           </Text>
         </View>
       )}
@@ -509,6 +519,25 @@ function MetasTab({ onClose }: { onClose: () => void }) {
         </Pressable>
       ) : null}
 
+      {passAvailable && data.habits.length > 0 ? (
+        <Pressable
+          style={[styles.passButton, { backgroundColor: theme.orange, borderBottomColor: theme.primaryDark }]}
+          onPress={() => {
+            setPassHabit(null);
+            setPassOpen(true);
+          }}
+        >
+          <Text style={[styles.passText, { color: theme.onPrimary }]}>
+            Passe de Ajuste ({ADJUST_PASS_COST} moedas) · 1 restante
+          </Text>
+        </Pressable>
+      ) : null}
+      {weekPathStatus === 'locked' && adjustPassUsed ? (
+        <Text style={[styles.passUsedText, { color: theme.textMuted }]} numberOfLines={1}>
+          Passe de Ajuste da semana já usado.
+        </Text>
+      ) : null}
+
       <Modal visible={pendingDelete !== null} transparent animationType="fade">
         <Pressable style={[styles.modalBackdrop, { backgroundColor: theme.overlay }]} onPress={() => setPendingDelete(null)}>
           <Pressable style={[styles.modalCard, { backgroundColor: theme.card }]} onPress={() => {}}>
@@ -531,6 +560,127 @@ function MetasTab({ onClose }: { onClose: () => void }) {
                     }}
                   >
                     <Text style={[styles.buttonPrimaryText, { color: '#FFFFFF' }]}>Excluir</Text>
+                  </Pressable>
+                </View>
+              </>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      <Modal visible={passOpen} transparent animationType="fade">
+        <Pressable
+          style={[styles.modalBackdrop, { backgroundColor: theme.overlay }]}
+          onPress={() => {
+            setPassOpen(false);
+            setPassHabit(null);
+            setPassDraft(null);
+          }}
+        >
+          <Pressable style={[styles.modalCard, { backgroundColor: theme.card }]} onPress={() => {}}>
+            {!passHabit ? (
+              <>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>Passe de Ajuste</Text>
+                <Text style={[styles.deleteWarning, { color: theme.textMuted }]}>
+                  Única troca pontual da semana ({ADJUST_PASS_COST} moedas, sem bônus no nó):
+                  escolha a meta a remover e a nova no lugar. Sem adiar para amanhã.
+                </Text>
+                {data.habits.map((habit) => (
+                  <Pressable
+                    key={habit.id}
+                    style={[
+                      styles.passTarget,
+                      { backgroundColor: theme.cardAlt, borderColor: theme.border },
+                      passHabit?.id === habit.id && { borderColor: theme.primary },
+                    ]}
+                    onPress={() => setPassHabit(habit)}
+                  >
+                    <Text style={[styles.passTargetText, { color: theme.text }]} numberOfLines={1}>
+                      {habit.name}
+                    </Text>
+                  </Pressable>
+                ))}
+                <View style={styles.modalActions}>
+                  <Pressable
+                    style={[styles.button, { backgroundColor: theme.cardAlt }]}
+                    onPress={() => {
+                      setPassOpen(false);
+                      setPassHabit(null);
+                    }}
+                  >
+                    <Text style={[styles.buttonSecondaryText, { color: theme.textMuted }]}>Cancelar</Text>
+                  </Pressable>
+                  <Pressable
+                    style={[styles.button, { backgroundColor: passHabit ? theme.orange : theme.track }]}
+                    disabled={!passHabit}
+                    onPress={() => setPassDraft(emptyDraft)}
+                  >
+                    <Text style={[styles.buttonPrimaryText, { color: passHabit ? theme.onPrimary : theme.textMuted }]}>
+                      Escolher nova
+                    </Text>
+                  </Pressable>
+                </View>
+              </>
+            ) : (
+              <>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>Nova meta no lugar de "{passHabit.name}"</Text>
+                <TextInput
+                  style={[styles.input, { borderColor: theme.border, color: theme.text, backgroundColor: theme.cardAlt }]}
+                  placeholder="Escreva aqui"
+                  placeholderTextColor={theme.textMuted}
+                  value={passDraft?.name ?? ''}
+                  onChangeText={(name) => setPassDraft((d) => ({ ...(d ?? emptyDraft), name }))}
+                  maxLength={60}
+                />
+                <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>Ícone</Text>
+                <View style={styles.optionGrid}>
+                  {HABIT_ICONS.map((icon) => (
+                    <Pressable
+                      key={icon}
+                      style={[
+                        styles.option,
+                        { borderColor: theme.border, backgroundColor: theme.cardAlt },
+                        passDraft?.icon === icon && { borderColor: theme.primary, backgroundColor: theme.primarySoft },
+                      ]}
+                      onPress={() => setPassDraft((d) => ({ ...(d ?? emptyDraft), icon }))}
+                    >
+                      <Image source={iconSource(icon)} style={styles.optionIcon} resizeMode="contain" />
+                    </Pressable>
+                  ))}
+                </View>
+                <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>Cor</Text>
+                <View style={styles.colorRow}>
+                  {HABIT_COLORS.map((color) => (
+                    <Pressable
+                      key={color}
+                      style={[styles.colorDot, { backgroundColor: color }, passDraft?.color === color && { borderWidth: 3, borderColor: theme.text }]}
+                      onPress={() => setPassDraft((d) => ({ ...(d ?? emptyDraft), color }))}
+                    />
+                  ))}
+                </View>
+                <View style={styles.modalActions}>
+                  <Pressable style={[styles.button, { backgroundColor: theme.cardAlt }]} onPress={() => setPassDraft(null)}>
+                    <Text style={[styles.buttonSecondaryText, { color: theme.textMuted }]}>Voltar</Text>
+                  </Pressable>
+                  <Pressable
+                    style={[
+                      styles.button,
+                      styles.button3d,
+                      { backgroundColor: passDraft?.name?.trim() ? theme.orange : theme.track, borderBottomColor: passDraft?.name?.trim() ? theme.primaryDark : theme.track },
+                    ]}
+                    disabled={!passDraft?.name?.trim()}
+                    onPress={() => {
+                      if (!passDraft?.name?.trim() || !passHabit) return;
+                      const ok = useAdjustPass(passHabit.id, passDraft.name, passDraft.icon, passDraft.color);
+                      if (ok) weekEventPulse?.('adjust');
+                      setPassOpen(false);
+                      setPassHabit(null);
+                      setPassDraft(null);
+                    }}
+                  >
+                    <Text style={[styles.buttonPrimaryText, { color: passDraft?.name?.trim() ? theme.onPrimary : theme.textMuted }]}>
+                      Trocar
+                    </Text>
                   </Pressable>
                 </View>
               </>
@@ -818,6 +968,42 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   metasWrap: { flex: 1 },
+  passButton: {
+    position: 'absolute',
+    left: 20,
+    bottom: 84,
+    right: 20,
+    borderRadius: 18,
+    paddingVertical: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderBottomWidth: 4,
+    elevation: 5,
+  },
+  passText: {
+    fontFamily: 'Inter-ExtraBold',
+    fontSize: 14,
+  },
+  passUsedText: {
+    position: 'absolute',
+    left: 20,
+    bottom: 92,
+    right: 20,
+    fontFamily: 'Inter-Bold',
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  passTarget: {
+    borderWidth: 2,
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginBottom: 8,
+  },
+  passTargetText: {
+    fontFamily: 'Inter-SemiBold',
+    fontSize: 15,
+  },
   metasCard: {
     flexDirection: 'row',
     alignItems: 'center',

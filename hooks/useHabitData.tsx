@@ -10,8 +10,8 @@ import {
 } from 'react';
 import { AppState, Appearance, StatusBar, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { AppData, CloveMood, DayRecord, Habit, ThemeMode } from '@/lib/types';
-import { XP_DAY_BONUS, XP_PER_TASK, XP_PER_CHEST, COINS_PER_TASK, COINS_DAY_BONUS, COINS_PER_CHEST, XP_WEEK_BONUS, COINS_WEEK_BONUS, POTION_DURATION_MS, MAX_FREEZES, FREEZE_COIN_COST, POTION_COIN_COST } from '@/lib/types';
+import type { AppData, CloveMood, DayRecord, Habit, ThemeMode, WeekPathStatus, WeekRhythm } from '@/lib/types';
+import { XP_DAY_BONUS, XP_PER_TASK, XP_PER_CHEST, COINS_PER_TASK, COINS_DAY_BONUS, COINS_PER_CHEST, XP_WEEK_BONUS, COINS_WEEK_BONUS, POTION_DURATION_MS, MAX_FREEZES, FREEZE_COIN_COST, POTION_COIN_COST, ADJUST_PASS_COST } from '@/lib/types';
 import { addDays, dayDiff, todayKey, weekStartKey } from '@/lib/date';
 import { iconKeyFor, preloadTaskMedia, COLOR_TO_NAME } from '@/lib/taskMedia';
 import { moodForClosedDay, streakBeforeDate, currentCloveMood, computeMoodStats } from '@/lib/clove';
@@ -33,6 +33,10 @@ const EMPTY_DATA: AppData = {
   theme: 'system',
   lastActiveDate: null,
   weekKey: null,
+  weekPathStatus: 'draft' as WeekPathStatus,
+  lockedWeekId: null,
+  weekRhythm: 'padrao' as WeekRhythm,
+  adjustPassUsed: false,
   onboarded: false,
   moodHistory: {},
 };
@@ -76,6 +80,12 @@ function normalize(raw: unknown): AppData {
     theme: d.theme === 'dark' || d.theme === 'light' ? d.theme : 'system',
     lastActiveDate: typeof d.lastActiveDate === 'string' ? d.lastActiveDate : null,
     weekKey: typeof d.weekKey === 'string' ? d.weekKey : null,
+    // Caminho da semana: quem já tinha metas salvas sem rascunho pendente
+    // (semana ativa) é considerado travado — nunca fica preso em rascunho.
+    weekPathStatus: d.weekPathStatus === 'locked' ? 'locked' : 'draft',
+    lockedWeekId: typeof d.lockedWeekId === 'string' ? d.lockedWeekId : null,
+    weekRhythm: d.weekRhythm === 'leve' || d.weekRhythm === 'bonus' ? d.weekRhythm : 'padrao',
+    adjustPassUsed: d.adjustPassUsed === true,
     // Quem já usava o app (tem dados salvos) não precisa rever o onboarding.
     onboarded:
       typeof d.onboarded === 'boolean'
@@ -154,6 +164,18 @@ interface HabitContextValue {
   weekLocked: boolean;
   /** Chave da semana ativa; muda na virada (domingo) e libera a edição das metas. */
   weekKey: string | null;
+  /** Caminho da semana: 'draft' em preparação, 'locked' após confirmar a prévia. */
+  weekPathStatus: WeekPathStatus;
+  /** Identificador da semana selada (persistido; null = nenhuma semana selada). */
+  lockedWeekId: string | null;
+  /** Ritmo escolhido no modal de confirmação ('padrao' | 'leve' | 'bonus'). */
+  weekRhythm: WeekRhythm;
+  /** true quando o único Passe de Ajuste da semana já foi gasto. */
+  adjustPassUsed: boolean;
+  /** Sela o caminho da semana com o ritmo escolhido (grava lockedWeekId no AsyncStorage). */
+  lockWeekPath: (rhythm: WeekRhythm) => void;
+  /** Gasta o Passe de Ajuste (1x/semana, custa cloveCoins): troca uma meta da trilha sem bônus no nó. */
+  useAdjustPass: (removeId: string, addName: string, addIcon: string, addColor: string) => boolean;
   cloveMood: CloveMood;
   moodStats: { animatedStreak: number; bestStreak: number; recent: { date: string; mood: CloveMood | null }[] };
 }
@@ -482,6 +504,51 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     [commit]
   );
 
+  // Sela o caminho da semana: bloqueia edição das metas até a próxima virada.
+  const lockWeekPath = useCallback(
+    (rhythm: WeekRhythm) => {
+      commit((prev) => ({
+        ...prev,
+        weekPathStatus: 'locked',
+        lockedWeekId: weekStartKey(todayKey()),
+        weekRhythm: rhythm,
+        adjustPassUsed: false,
+      }));
+    },
+    [commit]
+  );
+
+  // Passe de Ajuste: única troca pontual permitida com o caminho selado.
+  // Custa moedas e não rende bônus; a trava anti-fraude garante 1x por semana.
+  const useAdjustPass = useCallback(
+    (removeId: string, addName: string, addIcon: string, addColor: string) => {
+      let ok = false;
+      commit((prev) => {
+        if (prev.weekPathStatus !== 'locked' || prev.adjustPassUsed) return prev;
+        if (prev.cloveCoins < ADJUST_PASS_COST) return prev;
+        if (prev.habits.length === 0) return prev;
+        ok = true;
+        return {
+          ...prev,
+          cloveCoins: prev.cloveCoins - ADJUST_PASS_COST,
+          adjustPassUsed: true,
+          habits: [
+            ...prev.habits.filter((h) => h.id !== removeId),
+            {
+              id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+              name: addName.trim(),
+              icon: addIcon,
+              color: addColor,
+              createdAt: todayKey(),
+            },
+          ],
+        };
+      });
+      return ok;
+    },
+    [commit]
+  );
+
   const isChestOpen = useCallback(
     (key: string) => data.openedChests.includes(key),
     [data.openedChests]
@@ -580,8 +647,14 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     isChestOpen,
     openChest,
     resetAllData,
-    weekLocked: data.weekKey !== null,
+    weekLocked: data.weekKey !== null || data.weekPathStatus === 'locked',
     weekKey: data.weekKey,
+    weekPathStatus: data.weekPathStatus,
+    lockedWeekId: data.lockedWeekId,
+    weekRhythm: data.weekRhythm,
+    adjustPassUsed: data.adjustPassUsed,
+    lockWeekPath,
+    useAdjustPass,
     cloveMood,
     moodStats,
   };

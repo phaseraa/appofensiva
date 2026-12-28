@@ -46,6 +46,18 @@ const CLOVE_MESSAGES: Record<string, string[]> = {
   furious: ['GRRR! FURIOSA!', 'Minha ofensiva... TUDO POR CAUSA DE VOCÊ!', 'Só voltando com OFENSIVA!'],
 };
 
+// Falas de eventos do caminho da semana: usadas uma vez ao selar o caminho
+// ('feliz') e ao gastar o Passe de Ajuste ('brava'); fallback para as falas
+// normais quando não há entrada para o humor.
+const WEEK_EVENT_MESSAGES: { event: 'locked' | 'adjust'; lines: string[] }[] = [
+  { event: 'locked', lines: ['Caminho selado! Bora nessa!', 'Semana trancada, foco total!', 'Agora é ofensiva!'] },
+  { event: 'adjust', lines: ['GRRR! Gastei suas moedas!', 'Só 1 Passe, hein?!', 'Não me provoca de novo!'] },
+];
+
+export function weekEventLines(event: 'locked' | 'adjust'): string[] {
+  return WEEK_EVENT_MESSAGES.find((e) => e.event === event)?.lines ?? [];
+}
+
 const POSITION_KEY = '@catmascot_position_v1';
 
 // Tamanho contido da Clove: mesmo box para todos os humores, sem vazar
@@ -69,9 +81,11 @@ interface CatMascotProps {
   cloveMood?: 'animated' | 'neutral' | 'angry' | 'furious';
   /** Incrementado ao concluir uma meta ou resgatar presente: Clove fica feliz 2 ciclos. */
   celebratePulse?: number;
+  /** Pulse de eventos pontuais do caminho da semana: 'feliz' ao selar, 'brava' ao usar o Passe. */
+  weekEvent?: 'locked' | 'adjust' | null;
 }
 
-export function CatMascot({ mood, theme, containerHeight, cloveMood, celebratePulse }: CatMascotProps) {
+export function CatMascot({ mood, theme, containerHeight, cloveMood, celebratePulse, weekEvent }: CatMascotProps) {
   const shakeX = useSharedValue(0);
   const dragX = useSharedValue(0);
   const dragY = useSharedValue(0);
@@ -102,6 +116,19 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood, celebratePu
       if (happyTimerRef.current) clearTimeout(happyTimerRef.current);
     };
   }, [celebratePulse]);
+
+  // Eventos do caminho da semana: selar deixa a Clove feliz; gastar o Passe
+  // de Ajuste a deixa brava por um ciclo (balão curto no próximo toque).
+  useEffect(() => {
+    if (!weekEvent) return;
+    setHappyTemp(weekEvent === 'locked');
+    setSleepy(false);
+    if (happyTimerRef.current) clearTimeout(happyTimerRef.current);
+    happyTimerRef.current = setTimeout(() => setHappyTemp(false), HAPPY_PULSE_MS);
+    return () => {
+      if (happyTimerRef.current) clearTimeout(happyTimerRef.current);
+    };
+  }, [weekEvent]);
 
   // Soneca: entre 22h e 6h, ou após 5 minutos sem interação.
   useEffect(() => {
@@ -138,6 +165,17 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood, celebratePu
             : 'parada';
 
   const [message, setMessage] = useState(() => MESSAGES.idle[0]);
+  // Balão do evento do caminho da semana: uma frase dedicada enquanto o
+  // evento está ativo (pulso), com fallback para as falas normais.
+  const [eventMessage, setEventMessage] = useState<string | null>(null);
+  useEffect(() => {
+    if (!weekEvent) return;
+    const lines = weekEventLines(weekEvent);
+    const list = lines.length > 0 ? lines : [...MESSAGES[mood], ...(cloveMood ? CLOVE_MESSAGES[cloveMood] ?? [] : [])];
+    setEventMessage(list[Math.floor(Math.random() * list.length)] ?? list[0] ?? null);
+    const timer = setTimeout(() => setEventMessage(null), HAPPY_PULSE_MS);
+    return () => clearTimeout(timer);
+  }, [weekEvent, mood, cloveMood]);
   const rotateMessage = useCallback(() => {
     setMessage((current) => {
       const rawExtra = cloveMood ? CLOVE_MESSAGES[cloveMood] : undefined;
@@ -329,7 +367,7 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood, celebratePu
           />
         </View>
         <View style={[styles.bubble, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <Text style={[styles.bubbleText, { color: theme.text }]}>{message}</Text>
+          <Text style={[styles.bubbleText, { color: theme.text }]}>{eventMessage ?? message}</Text>
         </View>
       </Animated.View>
     </View>

@@ -20,6 +20,16 @@ export interface Profile {
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 
+export type WeekPathStatus = 'draft' | 'locked';
+
+export type WeekRhythm = 'padrao' | 'leve' | 'bonus';
+
+export const WEEK_RHYTHM_LABELS: Record<WeekRhythm, string> = {
+  padrao: 'Padrão',
+  leve: 'Leve',
+  bonus: 'Bônus',
+};
+
 export type CloveMood = 'animated' | 'neutral' | 'angry' | 'furious';
 
 export interface AppData {
@@ -37,6 +47,14 @@ export interface AppData {
   lastActiveDate: string | null;
   /** Semana ativa (domingo que a inicia). Null = semana em preparação (edição liberada). */
   weekKey: string | null;
+  /** Caminho da semana: 'draft' em preparação, 'locked' após confirmar a prévia. */
+  weekPathStatus: WeekPathStatus;
+  /** Identificador da semana selada (persistido para nunca ficar preso em rascunho). */
+  lockedWeekId: string | null;
+  /** Ritmo escolhido ao confirmar o caminho da semana. */
+  weekRhythm: WeekRhythm;
+  /** Trava anti-fraude: o Passe de Ajuste pode ser usado no máximo 1x por semana. */
+  adjustPassUsed: boolean;
   onboarded: boolean;
   moodHistory: Record<string, CloveMood>;
 }
@@ -85,6 +103,7 @@ export const XP_PER_LEVEL = 100;
 export const POTION_COIN_COST = 120;
 export const FREEZE_COIN_COST = 200;
 export const POTION_DURATION_MS = 30 * 60 * 1000;
+export const ADJUST_PASS_COST = 100;
 
 export function levelFromXp(xp: number): number {
   return Math.floor(xp / XP_PER_LEVEL) + 1;
