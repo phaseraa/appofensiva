@@ -8,7 +8,7 @@ import {
   type GestureResponderEvent,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Animated, { useSharedValue, withRepeat, withSpring, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, useSharedValue, withRepeat, withSpring, withSequence, withTiming } from 'react-native-reanimated';
 import LottieView from 'lottie-react-native';
 import { useAudioPlayer } from 'expo-audio';
 import type { ThemeColors } from '@/lib/theme';
@@ -16,6 +16,22 @@ import meowSound from '@/assets/sounds/meow.mp3';
 import { useTutorialTarget } from '@/hooks/useTutorialTargets';
 
 export type CatMood = 'idle' | 'worried' | 'celebrating';
+
+/** Humores da animação da Clove (assets/animations/clove_anim). */
+type AnimMood = 'parada' | 'feliz' | 'brava' | 'soneca' | 'miando';
+
+// Requires estáticos no topo: pré-carrega todos os humores no bundle.
+const MOOD_SOURCES: Record<AnimMood, number> = {
+  parada: require('@/assets/animations/clove_anim/clove_parada.json'),
+  feliz: require('@/assets/animations/clove_anim/clove_feliz.json'),
+  brava: require('@/assets/animations/clove_anim/clove_brava.json'),
+  soneca: require('@/assets/animations/clove_anim/clove_soneca.json'),
+  miando: require('@/assets/animations/clove_anim/clove_miando.json'),
+};
+
+const MEOW_MAX_MS = 3500;
+const HAPPY_PULSE_MS = 5000;
+const IDLE_SLEEP_MS = 5 * 60 * 1000;
 
 const MESSAGES: Record<CatMood, string[]> = {
   idle: ['Vamos lá!', 'Você consegue!', 'Falta pouco!', 'Bora nessa!'],
@@ -46,9 +62,11 @@ interface CatMascotProps {
   containerHeight: number;
   /** Humor atual da Clove, para cobrar mais quando brava/furiosa. */
   cloveMood?: 'animated' | 'neutral' | 'angry' | 'furious';
+  /** Incrementado ao concluir uma meta ou resgatar presente: Clove fica feliz 2 ciclos. */
+  celebratePulse?: number;
 }
 
-export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascotProps) {
+export function CatMascot({ mood, theme, containerHeight, cloveMood, celebratePulse }: CatMascotProps) {
   const breathe = useSharedValue(1);
   const shakeX = useSharedValue(0);
   const dragX = useSharedValue(0);
@@ -59,7 +77,14 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
   playerRef.current = player;
   const [held, setHeld] = useState(false);
   const dragGestureRef = useRef(false);
+  const movedRef = useRef(false);
   const dragStartRef = useRef({ pageX: 0, pageY: 0, x: 0, y: 0 });
+  const lastInteractionRef = useRef(Date.now());
+  const [happyTemp, setHappyTemp] = useState(false);
+  const [sleepy, setSleepy] = useState(false);
+  const [isMeowing, setIsMeowing] = useState(false);
+  const meowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const happyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { width: windowWidth } = useWindowDimensions();
   const mascotRef = useTutorialTarget('mascot');
 
@@ -70,6 +95,51 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
       true
     );
   }, [breathe]);
+
+  // Feliz temporário: 2 ciclos aproximados após concluir meta/resgatar presente.
+  useEffect(() => {
+    if (!celebratePulse) return;
+    setHappyTemp(true);
+    if (happyTimerRef.current) clearTimeout(happyTimerRef.current);
+    happyTimerRef.current = setTimeout(() => setHappyTemp(false), HAPPY_PULSE_MS);
+    return () => {
+      if (happyTimerRef.current) clearTimeout(happyTimerRef.current);
+    };
+  }, [celebratePulse]);
+
+  // Soneca: entre 22h e 6h, ou após 5 minutos sem interação.
+  useEffect(() => {
+    const evaluate = () => {
+      const hour = new Date().getHours();
+      const night = hour >= 22 || hour < 6;
+      const idle = Date.now() - lastInteractionRef.current > IDLE_SLEEP_MS;
+      setSleepy(night || idle);
+    };
+    evaluate();
+    const interval = setInterval(evaluate, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (meowTimerRef.current) clearTimeout(meowTimerRef.current);
+      if (happyTimerRef.current) clearTimeout(happyTimerRef.current);
+    };
+  }, []);
+
+  // Prioridade: miando > feliz recém-concluída > brava > soneca >
+  // feliz (dia completo) > parada.
+  const animMood: AnimMood = isMeowing
+    ? 'miando'
+    : happyTemp
+      ? 'feliz'
+      : mood === 'worried' || cloveMood === 'angry' || cloveMood === 'furious'
+        ? 'brava'
+        : sleepy
+          ? 'soneca'
+          : mood === 'celebrating'
+            ? 'feliz'
+            : 'parada';
 
   const [message, setMessage] = useState(() => MESSAGES.idle[0]);
   const rotateMessage = useCallback(() => {
@@ -151,12 +221,14 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
     }
   };
 
-  const handlePress = () => {
-    if (dragGestureRef.current) {
-      dragGestureRef.current = false;
-      return;
-    }
+  const startMeow = () => {
+    // Ignora novos toques enquanto o miado não termina.
+    if (isMeowing) return;
+    setIsMeowing(true);
     playMeow();
+    if (meowTimerRef.current) clearTimeout(meowTimerRef.current);
+    // Rede de segurança: caso onAnimationFinish não dispare (ex.: web).
+    meowTimerRef.current = setTimeout(() => setIsMeowing(false), MEOW_MAX_MS);
     shakeX.value = withSequence(
       withTiming(-8, { duration: 60 }),
       withTiming(8, { duration: 60 }),
@@ -168,10 +240,11 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
   const handleMove = (e: GestureResponderEvent) => {
     if (!dragGestureRef.current) return;
     const start = dragStartRef.current;
-    const next = clampDrag(
-      start.x + (e.nativeEvent.pageX - start.pageX),
-      start.y + (e.nativeEvent.pageY - start.pageY)
-    );
+    const dx = e.nativeEvent.pageX - start.pageX;
+    const dy = e.nativeEvent.pageY - start.pageY;
+    // Arrastar não é tocar: só mie se o dedo quase não se mover.
+    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) movedRef.current = true;
+    const next = clampDrag(start.x + dx, start.y + dy);
     dragX.value = next.x;
     dragY.value = next.y;
   };
@@ -182,6 +255,7 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
     heldScale.value = withSpring(1, { damping: 14, stiffness: 200 });
     persistPosition(dragX.value, dragY.value);
     dragGestureRef.current = false;
+    if (!movedRef.current) startMeow();
   };
 
   return (
@@ -213,12 +287,13 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
           ]}
         >
           <Pressable
-            onPress={handlePress}
             onPressOut={handleRelease}
             onPressMove={handleMove}
             onStartShouldSetResponder={() => true}
             onResponderGrant={(e) => {
               dragGestureRef.current = true;
+              movedRef.current = false;
+              lastInteractionRef.current = Date.now();
               dragStartRef.current = {
                 pageX: e.nativeEvent.pageX,
                 pageY: e.nativeEvent.pageY,
@@ -231,12 +306,16 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood }: CatMascot
             }}
             style={styles.catPressable}
           >
-            <LottieView
-              source={require('@/assets/animations/pookie.json')}
-              autoPlay
-              loop
-              style={styles.catLottie}
-            />
+            {/* key={animMood} + FadeIn: troca de humor com fade rápido, sem travar no quadro antigo. */}
+            <Animated.View key={animMood} entering={FadeIn.duration(140)} style={styles.catLottieWrap}>
+              <LottieView
+                source={MOOD_SOURCES[animMood]}
+                autoPlay
+                loop={animMood !== 'miando'}
+                onAnimationFinish={animMood === 'miando' ? () => setIsMeowing(false) : undefined}
+                style={styles.catLottie}
+              />
+            </Animated.View>
           </Pressable>
         </Animated.View>
       </Animated.View>
@@ -325,12 +404,19 @@ const styles = StyleSheet.create({
   },
   catPressable: {
     width: 150,
-    height: 150,
+    height: 120,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  catLottieWrap: {
+    width: 150,
+    height: 120,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // Proporção original das animações: 400x320.
   catLottie: {
     width: 150,
-    height: 150,
+    height: 120,
   },
 });

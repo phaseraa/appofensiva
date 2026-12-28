@@ -56,6 +56,8 @@ export default function HojeScreen() {
   const confettiTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [chestReward, setChestReward] = useState(false);
   const [pathHeight, setPathHeight] = useState(0);
+  // Incrementado ao concluir meta ou resgatar presente: deixa a Clove feliz por um tempo.
+  const [celebratePulse, setCelebratePulse] = useState(0);
   const { wallpaper, scrimIntensity } = useWallpaper();
   const { transitionStyle } = useTabTransition('index', 0);
   const themeBackground = isDark ? '#131F24' : '#FFFFFF';
@@ -198,6 +200,7 @@ export default function HojeScreen() {
                 openChest={(key) => {
                   openChest(key);
                   setChestReward(true);
+                  setCelebratePulse((p) => p + 1);
                 }}
                 requestComplete={(id) => {
                   const habit = activeHabits.find((h) => h.id === id);
@@ -206,7 +209,13 @@ export default function HojeScreen() {
               />
             </Animated.View>
             <View pointerEvents="box-none" style={styles.mascotOverlay} onLayout={(e) => setPathHeight(e.nativeEvent.layout.height)}>
-              <CatMascot mood={catMood} theme={theme} containerHeight={pathHeight} cloveMood={cloveMood} />
+              <CatMascot
+                mood={catMood}
+                theme={theme}
+                containerHeight={pathHeight}
+                cloveMood={cloveMood}
+                celebratePulse={celebratePulse}
+              />
             </View>
           </View>
         )}
@@ -226,7 +235,10 @@ export default function HojeScreen() {
         habitName={pendingHabit?.name ?? ''}
         theme={theme}
         onConfirm={() => {
-          if (pendingHabit) completeHabit(pendingHabit.id);
+          if (pendingHabit) {
+            completeHabit(pendingHabit.id);
+            setCelebratePulse((p) => p + 1);
+          }
           setPendingHabit(null);
         }}
         onCancel={() => setPendingHabit(null)}

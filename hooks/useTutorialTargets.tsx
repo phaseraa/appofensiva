@@ -6,13 +6,17 @@ import {
   useRef,
   type ReactNode,
 } from 'react';
-import type { View } from 'react-native';
 
-type Registry = Map<string, View>;
+/** Nodo medível que o tutorial precisa: apenas measureInWindow. */
+export interface TutorialNode {
+  measureInWindow: (callback: (x: number, y: number, width: number, height: number) => void) => void;
+}
+
+type Registry = Map<string, TutorialNode>;
 
 interface TutorialTargetsValue {
-  register: (id: string, node: View | null) => void;
-  get: (id: string) => View | undefined;
+  register: (id: string, node: TutorialNode | null) => void;
+  get: (id: string) => TutorialNode | undefined;
 }
 
 const TutorialTargetsContext = createContext<TutorialTargetsValue | null>(null);
@@ -27,7 +31,7 @@ export function useTutorialRegistry(): TutorialTargetsValue {
 export function TutorialTargetsProvider({ children }: { children: ReactNode }) {
   const registry = useRef<Registry>(new Map());
 
-  const register = useCallback((id: string, node: View | null) => {
+  const register = useCallback((id: string, node: TutorialNode | null) => {
     if (node) registry.current.set(id, node);
     else registry.current.delete(id);
   }, []);
@@ -46,5 +50,8 @@ function useTutorialTargets(): TutorialTargetsValue {
 /** Callback ref que registra a view para o tutorial medi-la com measureInWindow. */
 export function useTutorialTarget(id: string) {
   const { register } = useTutorialTargets();
-  return useCallback((node: View | null) => register(id, node), [register, id]);
+  return useCallback((node: unknown) => register(id, (node as TutorialNode | null) ?? null), [
+    register,
+    id,
+  ]);
 }
