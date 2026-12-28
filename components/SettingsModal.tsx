@@ -26,7 +26,15 @@ const TABS: { id: SettingsTab; label: string }[] = [
   { id: 'metas', label: 'Metas' },
 ];
 
-export function SettingsModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export function SettingsModal({
+  visible,
+  onClose,
+  onReplayTutorial,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onReplayTutorial?: () => void;
+}) {
   const { theme, resetAllData } = useHabitData();
   const [tab, setTab] = useState<SettingsTab>('perfil');
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
@@ -65,6 +73,16 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
           {tab === 'perfil' && (
             <>
               <PerfilTab />
+              {onReplayTutorial && (
+                <Pressable
+                  style={[styles.replayButton, { borderColor: theme.border }]}
+                  onPress={onReplayTutorial}
+                >
+                  <Text style={[styles.replayText, { color: theme.textMuted }]}>
+                    Ver tutorial novamente
+                  </Text>
+                </Pressable>
+              )}
               <View style={[styles.dangerZone, { borderColor: theme.red }]}>
                 <View style={styles.dangerHeader}>
                   <AlertTriangle size={16} color={theme.red} />
@@ -995,4 +1013,16 @@ const styles = StyleSheet.create({
   },
   buttonPrimaryText: { fontFamily: 'Inter-Bold', fontSize: 16 },
   buttonSecondaryText: { fontFamily: 'Inter-Bold', fontSize: 16 },
+  replayButton: {
+    marginHorizontal: 20,
+    marginBottom: 24,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  replayText: {
+    fontFamily: 'Inter-Bold',
+    fontSize: 13,
+  },
 });

@@ -13,6 +13,7 @@ import { CatMascot, type CatMood } from '@/components/CatMascot';
 import { ConfirmCompleteModal } from '@/components/ConfirmCompleteModal';
 import { CelebrationModal } from '@/components/CelebrationModal';
 import { OnboardingModal } from '@/components/OnboardingModal';
+import { OnboardingTutorial, readTutorialSeen } from '@/components/OnboardingTutorial';
 import { XP_PER_TASK, XP_DAY_BONUS, XP_PER_CHEST } from '@/lib/types';
 import type { Habit } from '@/lib/types';
 import { useWallpaper } from '@/hooks/useWallpaperPreference';
@@ -36,6 +37,18 @@ export default function HojeScreen() {
     cloveMood,
   } = useHabitData();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [tutorialVisible, setTutorialVisible] = useState(false);
+  const [tutorialSeen, setTutorialSeen] = useState(true);
+
+  // Tutorial de primeira vez: roda logo após o onboarding (data.onboarded
+  // vira true) ou, para quem já cadastrou metas antes, na primeira visita.
+  useEffect(() => {
+    if (loading || !data.onboarded) return;
+    readTutorialSeen().then((seen) => {
+      setTutorialSeen(seen);
+      if (!seen) setTutorialVisible(true);
+    });
+  }, [loading, data.onboarded]);
 
   const [pendingHabit, setPendingHabit] = useState<Habit | null>(null);
   const [celebrate, setCelebrate] = useState(false);
@@ -199,7 +212,14 @@ export default function HojeScreen() {
         )}
       </View>
 
-      <SettingsModal visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsModal
+        visible={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        onReplayTutorial={() => {
+          setSettingsOpen(false);
+          setTutorialVisible(true);
+        }}
+      />
 
       <ConfirmCompleteModal
         visible={pendingHabit !== null}
@@ -249,6 +269,14 @@ export default function HojeScreen() {
       />
 
       <OnboardingModal />
+
+      <OnboardingTutorial
+        visible={tutorialVisible}
+        onFinish={() => {
+          setTutorialVisible(false);
+          setTutorialSeen(true);
+        }}
+      />
     </Animated.View>
   );
 }
