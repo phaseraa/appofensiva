@@ -22,6 +22,12 @@ export type ThemeMode = 'system' | 'light' | 'dark';
 
 export type CloveMood = 'animated' | 'neutral' | 'angry' | 'furious';
 
+/** Caminho semanal: em preparação (prévia) ou selado para a semana. */
+export type WeekPathStatus = 'draft' | 'locked';
+
+/** Ritmo escolhido ao confirmar o caminho da semana. */
+export type WeekPace = 'padrao' | 'leve' | 'bonus';
+
 export interface AppData {
   habits: Habit[];
   history: DayRecord[];
@@ -37,6 +43,14 @@ export interface AppData {
   lastActiveDate: string | null;
   /** Semana ativa (domingo que a inicia). Null = semana em preparação (edição liberada). */
   weekKey: string | null;
+  /** Estado do caminho semanal: prévia montada ('draft') ou selado ('locked'). */
+  weekPathStatus: WeekPathStatus | null;
+  /** Ritmo confirmado com o caminho (null enquanto em rascunho). */
+  weekPace: WeekPace | null;
+  /** Coringas do ritmo Leve já consumidos na semana (máx. 1). */
+  weekWildcardsUsed: number;
+  /** Passe de Ajuste: 1 troca pontual por semana. */
+  adjustPassUsed: boolean;
   onboarded: boolean;
   moodHistory: Record<string, CloveMood>;
 }
@@ -85,6 +99,8 @@ export const XP_PER_LEVEL = 100;
 export const POTION_COIN_COST = 120;
 export const FREEZE_COIN_COST = 200;
 export const POTION_DURATION_MS = 30 * 60 * 1000;
+export const ADJUST_PASS_COIN_COST = 80;
+export const MAX_WEEK_WILDCARDS = 1;
 
 export function levelFromXp(xp: number): number {
   return Math.floor(xp / XP_PER_LEVEL) + 1;

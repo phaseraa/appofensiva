@@ -6,7 +6,7 @@ import Slider from '@react-native-community/slider';
 import LottieView from 'lottie-react-native';
 import { useHabitData } from '@/hooks/useHabitData';
 import { useWallpaper, WALLPAPER_OPTIONS } from '@/hooks/useWallpaperPreference';
-import { HABIT_COLORS, HABIT_ICONS, type Habit } from '@/lib/types';
+import { HABIT_COLORS, HABIT_ICONS, ADJUST_PASS_COIN_COST, MAX_WEEK_WILDCARDS, type Habit, type WeekPace } from '@/lib/types';
 import { iconSource } from '@/lib/taskMedia';
 
 type SettingsTab = 'perfil' | 'aparencia' | 'metas';
@@ -401,10 +401,16 @@ function AparenciaTab() {
 }
 
 function MetasTab({ onClose }: { onClose: () => void }) {
-  const { data, loading, theme, addHabit, editHabit, removeHabit, moveHabit, weekLocked, weekKey, lockWeek } = useHabitData();
+  const {
+    data, loading, theme, addHabit, editHabit, removeHabit, moveHabit,
+    weekLocked, weekKey, weekPathStatus, weekPace, weekWildcardsUsed, adjustPassUsed,
+    confirmWeekPath, useAdjustPass, cloveCoins,
+  } = useHabitData();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Habit | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [selectedPace, setSelectedPace] = useState<WeekPace>('padrao');
 
   const openNew = () => setDraft(emptyDraft);
   const openEdit = (habit: Habit) =>
@@ -422,11 +428,18 @@ function MetasTab({ onClose }: { onClose: () => void }) {
 
   const confirmRemove = (habit: Habit) => setPendingDelete(habit);
 
-  // Gera a trilha da semana: tranca as metas, mostra o carregamento
-  // "Criando seu caminho com a Clove..." e fecha as configurações.
+  // Ao finalizar "Suas metas diárias": monta a prévia e abre a confirmação
+  // do caminho da semana (ritmos Padrão, Leve com coringa ou Bônus).
   const generateWeek = () => {
     if (data.habits.length === 0) return;
-    lockWeek();
+    if (weekLocked && weekPathStatus === 'locked') return; // caminho já selado
+    setSelectedPace('padrao');
+    setConfirmOpen(true);
+  };
+
+  const startWeek = () => {
+    confirmWeekPath(selectedPace);
+    setConfirmOpen(false);
     setGenerating(true);
     setTimeout(() => {
       setGenerating(false);
@@ -434,7 +447,9 @@ function MetasTab({ onClose }: { onClose: () => void }) {
     }, 1500);
   };
 
-  const canEdit = !weekLocked;
+  // Trava anti-fraude: com o caminho selado, edição direta das metas da
+  // trilha atual é bloqueada; mudanças valem apenas para a próxima semana.
+  const canEdit = !weekLocked || weekPathStatus !== 'locked';
 
   return (
     <View style={styles.metasWrap}>
@@ -443,7 +458,9 @@ function MetasTab({ onClose }: { onClose: () => void }) {
         <View style={[styles.weekLockBanner, { backgroundColor: theme.blueSoft, borderColor: theme.border }]}
         >
           <Text style={[styles.weekLockText, { color: theme.textMuted }]} numberOfLines={2}>
-            Semana ativa 🔒 As metas estão trancadas até a próxima virada (domingo).
+            Caminho da semana selado 🔒 Mudanças nas metas valem para a próxima semana. Trocas pontuais:
+            {'\n'}Passe de Ajuste ({ADJUST_PASS_COIN_COST} moedas) —
+            {' '}{adjustPassUsed ? 'usado nesta semana' : `disponível · ${cloveCoins} moedas`}
           </Text>
         </View>
       )}
@@ -504,10 +521,66 @@ function MetasTab({ onClose }: { onClose: () => void }) {
           onPress={generateWeek}
         >
           <Text style={[styles.generateButtonText, { color: theme.onPrimary }]}>
-            {weekKey ? 'Regerar semana' : 'Criar caminho da semana'}
+            {weekLocked ? 'Revisar caminho da semana' : 'Criar caminho da semana'}
           </Text>
         </Pressable>
       ) : null}
+
+      <Modal visible={confirmOpen} transparent animationType="fade">
+        <Pressable
+          style={[styles.modalBackdrop, { backgroundColor: theme.overlay }]}
+          onPress={() => setConfirmOpen(false)}
+        >
+          <Pressable style={[styles.modalCard, { backgroundColor: theme.card }]} onPress={() => {}}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>Confirmar caminho da semana</Text>
+            <Text style={[styles.deleteWarning, { color: theme.textMuted }]}>
+              Sua trilha terá {data.habits.length} {data.habits.length === 1 ? 'meta diária' : 'metas diárias'}.
+              Escolha o ritmo e toque em Começar — depois disso, mudanças valem para a próxima semana.
+            </Text>
+
+            <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>Ritmo</Text>
+            <View style={styles.paceRow}>
+              {([
+                { id: 'padrao' as const, label: 'Padrão', hint: 'Trilha equilibrada' },
+                {
+                  id: 'leve' as const,
+                  label: 'Leve',
+                  hint: `Com ${MAX_WEEK_WILDCARDS} coringa (pula 1 dia sem perder a trilha)`,
+                },
+                { id: 'bonus' as const, label: 'Bônus', hint: 'Trilha cheia, pronta para o bônus' },
+              ]).map((pace) => (
+                <Pressable
+                  key={pace.id}
+                  style={[
+                    styles.paceCard,
+                    { borderColor: theme.border, backgroundColor: theme.cardAlt },
+                    selectedPace === pace.id && { borderColor: theme.primary, backgroundColor: theme.primarySoft },
+                  ]}
+                  onPress={() => setSelectedPace(pace.id)}
+                >
+                  <Text style={[styles.paceLabel, { color: theme.text }]}>{pace.label}</Text>
+                  <Text style={[styles.paceHint, { color: theme.textMuted }]}>{pace.hint}</Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <View style={styles.modalActions}>
+              <Pressable
+                style={[styles.button, { backgroundColor: theme.cardAlt }]}
+                onPress={() => setConfirmOpen(false)}
+              >
+                <Text style={[styles.buttonSecondaryText, { color: theme.textMuted }]}>Voltar</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.button, styles.button3d, { backgroundColor: theme.primary, borderBottomColor: theme.primaryDark }]}
+                onPress={startWeek}
+              >
+                <Text style={[styles.buttonPrimaryText, { color: '#FFFFFF' }]}>Começar</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <Modal visible={pendingDelete !== null} transparent animationType="fade">
         <Pressable style={[styles.modalBackdrop, { backgroundColor: theme.overlay }]} onPress={() => setPendingDelete(null)}>
@@ -970,6 +1043,23 @@ const styles = StyleSheet.create({
   colorRow: { flexDirection: 'row', gap: 12, marginBottom: 20 },
   colorDot: { width: 36, height: 36, borderRadius: 18 },
   modalActions: { flexDirection: 'row', gap: 12 },
+  paceRow: { gap: 8, marginBottom: 16 },
+  paceCard: {
+    borderRadius: 14,
+    borderWidth: 2,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    gap: 2,
+  },
+  paceLabel: {
+    fontFamily: 'Inter-Bold',
+    fontSize: 15,
+  },
+  paceHint: {
+    fontFamily: 'Inter-Regular',
+    fontSize: 12,
+    lineHeight: 16,
+  },
   button: {
     flex: 1,
     paddingVertical: 14,

@@ -31,6 +31,7 @@ const MOOD_SOURCES: Record<AnimMood, number> = {
 
 const MEOW_MAX_MS = 3500;
 const HAPPY_PULSE_MS = 5000;
+const ANGRY_PULSE_MS = 5000;
 const IDLE_SLEEP_MS = 5 * 60 * 1000;
 
 const MESSAGES: Record<CatMood, string[]> = {
@@ -67,11 +68,13 @@ interface CatMascotProps {
   containerHeight: number;
   /** Humor atual da Clove, para cobrar mais quando brava/furiosa. */
   cloveMood?: 'animated' | 'neutral' | 'angry' | 'furious';
-  /** Incrementado ao concluir uma meta ou resgatar presente: Clove fica feliz 2 ciclos. */
+  /** Incrementado ao concluir uma meta ou resgatar presente: Clove fica feliz por um tempo. */
   celebratePulse?: number;
+  /** Incrementado ao usar o Passe de Ajuste: Clove fica brava por um tempo. */
+  angryPulse?: number;
 }
 
-export function CatMascot({ mood, theme, containerHeight, cloveMood, celebratePulse }: CatMascotProps) {
+export function CatMascot({ mood, theme, containerHeight, cloveMood, celebratePulse, angryPulse }: CatMascotProps) {
   const shakeX = useSharedValue(0);
   const dragX = useSharedValue(0);
   const dragY = useSharedValue(0);
@@ -85,6 +88,7 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood, celebratePu
   const dragStartRef = useRef({ pageX: 0, pageY: 0, x: 0, y: 0 });
   const lastInteractionRef = useRef(Date.now());
   const [happyTemp, setHappyTemp] = useState(false);
+  const [angryTemp, setAngryTemp] = useState(false);
   const [sleepy, setSleepy] = useState(false);
   const [isMeowing, setIsMeowing] = useState(false);
   const meowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -102,6 +106,19 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood, celebratePu
       if (happyTimerRef.current) clearTimeout(happyTimerRef.current);
     };
   }, [celebratePulse]);
+
+  // Brava temporária: reage ao Passe de Ajuste (troca na semana selada).
+  useEffect(() => {
+    if (!angryPulse) return;
+    setAngryTemp(true);
+    const rawExtra = CLOVE_MESSAGES.angry;
+    setMessage((current) => {
+      const options = rawExtra.filter((m) => m !== current);
+      return options[Math.floor(Math.random() * options.length)] ?? rawExtra[0];
+    });
+    const timer = setTimeout(() => setAngryTemp(false), ANGRY_PULSE_MS);
+    return () => clearTimeout(timer);
+  }, [angryPulse]);
 
   // Soneca: entre 22h e 6h, ou após 5 minutos sem interação.
   useEffect(() => {
@@ -129,7 +146,7 @@ export function CatMascot({ mood, theme, containerHeight, cloveMood, celebratePu
     ? 'miando'
     : happyTemp
       ? 'feliz'
-      : mood === 'worried' || cloveMood === 'angry' || cloveMood === 'furious'
+      : angryTemp || mood === 'worried' || cloveMood === 'angry' || cloveMood === 'furious'
         ? 'brava'
         : sleepy
           ? 'soneca'

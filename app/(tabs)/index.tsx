@@ -58,6 +58,24 @@ export default function HojeScreen() {
   const [pathHeight, setPathHeight] = useState(0);
   // Incrementado ao concluir meta ou resgatar presente: deixa a Clove feliz por um tempo.
   const [celebratePulse, setCelebratePulse] = useState(0);
+  // Incrementado ao usar o Passe de Ajuste: a Clove fica brava por um tempo.
+  const [angryPulse, setAngryPulse] = useState(0);
+  // Observa o selamento do caminho da semana (rascunho → travado): Clove comemora.
+  const prevWeekPathStatusRef = useRef(weekPathStatus);
+  useEffect(() => {
+    if (weekPathStatus === 'locked' && prevWeekPathStatusRef.current !== 'locked') {
+      setCelebratePulse((p) => p + 1);
+    }
+    prevWeekPathStatusRef.current = weekPathStatus;
+  }, [weekPathStatus]);
+  // Observa o consumo do Passe de Ajuste: a Clove fica brava.
+  const prevAdjustPassRef = useRef(adjustPassUsed);
+  useEffect(() => {
+    if (adjustPassUsed && !prevAdjustPassRef.current) {
+      setAngryPulse((p) => p + 1);
+    }
+    prevAdjustPassRef.current = adjustPassUsed;
+  }, [adjustPassUsed]);
   const { wallpaper, scrimIntensity } = useWallpaper();
   const { transitionStyle } = useTabTransition('index', 0);
   const themeBackground = isDark ? '#131F24' : '#FFFFFF';

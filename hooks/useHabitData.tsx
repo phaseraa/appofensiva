@@ -10,8 +10,8 @@ import {
 } from 'react';
 import { AppState, Appearance, StatusBar, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { AppData, CloveMood, DayRecord, Habit, ThemeMode } from '@/lib/types';
-import { XP_DAY_BONUS, XP_PER_TASK, XP_PER_CHEST, COINS_PER_TASK, COINS_DAY_BONUS, COINS_PER_CHEST, XP_WEEK_BONUS, COINS_WEEK_BONUS, POTION_DURATION_MS, MAX_FREEZES, FREEZE_COIN_COST, POTION_COIN_COST } from '@/lib/types';
+import type { AppData, CloveMood, DayRecord, Habit, ThemeMode, WeekPace, WeekPathStatus } from '@/lib/types';
+import { XP_DAY_BONUS, XP_PER_TASK, XP_PER_CHEST, COINS_PER_TASK, COINS_DAY_BONUS, COINS_PER_CHEST, XP_WEEK_BONUS, COINS_WEEK_BONUS, POTION_DURATION_MS, MAX_FREEZES, FREEZE_COIN_COST, POTION_COIN_COST, ADJUST_PASS_COIN_COST, MAX_WEEK_WILDCARDS } from '@/lib/types';
 import { addDays, dayDiff, todayKey, weekStartKey } from '@/lib/date';
 import { iconKeyFor, preloadTaskMedia, COLOR_TO_NAME } from '@/lib/taskMedia';
 import { moodForClosedDay, streakBeforeDate, currentCloveMood, computeMoodStats } from '@/lib/clove';
@@ -33,6 +33,10 @@ const EMPTY_DATA: AppData = {
   theme: 'system',
   lastActiveDate: null,
   weekKey: null,
+  weekPathStatus: null,
+  weekPace: null,
+  weekWildcardsUsed: 0,
+  adjustPassUsed: false,
   onboarded: false,
   moodHistory: {},
 };
@@ -76,6 +80,12 @@ function normalize(raw: unknown): AppData {
     theme: d.theme === 'dark' || d.theme === 'light' ? d.theme : 'system',
     lastActiveDate: typeof d.lastActiveDate === 'string' ? d.lastActiveDate : null,
     weekKey: typeof d.weekKey === 'string' ? d.weekKey : null,
+    // Fallback seguro: dados antigos/corrompidos caem em rascunho (nunca preso em 'locked').
+    weekPathStatus: d.weekPathStatus === 'locked' || d.weekPathStatus === 'draft' ? d.weekPathStatus : null,
+    weekPace:
+      d.weekPace === 'padrao' || d.weekPace === 'leve' || d.weekPace === 'bonus' ? d.weekPace : null,
+    weekWildcardsUsed: typeof d.weekWildcardsUsed === 'number' ? d.weekWildcardsUsed : 0,
+    adjustPassUsed: d.adjustPassUsed === true,
     // Quem já usava o app (tem dados salvos) não precisa rever o onboarding.
     onboarded:
       typeof d.onboarded === 'boolean'
@@ -140,6 +150,10 @@ interface HabitContextValue {
   completeHabit: (id: string) => void;
   setOnboarded: () => void;
   lockWeek: () => void;
+  /** Confirma o caminho da semana: sela a trilha com o ritmo escolhido. */
+  confirmWeekPath: (pace: WeekPace) => void;
+  /** Passe de Ajuste: 1 troca pontual na semana trancada, custa moedas. */
+  useAdjustPass: () => boolean;
   buyFreeze: () => boolean;
   buyPotion: () => boolean;
   activatePotion: () => boolean;
@@ -152,8 +166,13 @@ interface HabitContextValue {
   resetAllData: () => void;
   /** Semana ativa com a trilha trancada (null = ainda em preparação/edição). */
   weekLocked: boolean;
+  weekPathStatus: WeekPathStatus | null;
+  weekPace: WeekPace | null;
+  weekWildcardsUsed: number;
+  adjustPassUsed: boolean;
   /** Chave da semana ativa; muda na virada (domingo) e libera a edição das metas. */
   weekKey: string | null;
+  cloveCoins: number;
   cloveMood: CloveMood;
   moodStats: { animatedStreak: number; bestStreak: number; recent: { date: string; mood: CloveMood | null }[] };
 }
@@ -388,6 +407,37 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     commit((prev) => (prev.weekKey === null ? { ...prev, weekKey: weekStartKey(todayKey()) } : prev));
   }, [commit]);
 
+  // Sela o caminho da semana: trava a edição das metas da trilha atual.
+  // Mudanças nas metas passam a valer só para a próxima semana.
+  const confirmWeekPath = useCallback(
+    (pace: WeekPace) => {
+      commit((prev) => {
+        if (prev.habits.length === 0) return prev;
+        return {
+          ...prev,
+          weekKey: prev.weekKey ?? weekStartKey(todayKey()),
+          weekPathStatus: 'locked',
+          weekPace: pace,
+          weekWildcardsUsed: 0,
+          adjustPassUsed: false,
+        };
+      });
+    },
+    [commit]
+  );
+
+  // Passe de Ajuste: uma única troca pontual por semana, paga em moedas e
+  // sem bônus extra no nó ajustado (anti-fraude: nunca rende além do combinado).
+  const useAdjustPass = useCallback(() => {
+    let ok = false;
+    commit((prev) => {
+      if (prev.adjustPassUsed || prev.cloveCoins < ADJUST_PASS_COIN_COST) return prev;
+      ok = true;
+      return { ...prev, adjustPassUsed: true, cloveCoins: prev.cloveCoins - ADJUST_PASS_COIN_COST };
+    });
+    return ok;
+  }, [commit]);
+
   // Virada de semana: se a semana ativa não é a semana de hoje, destranca
   // (weekKey = null) para que as metas possam ser editadas e reordenadas. Se
   // a semana transcorreu 7/7 completa, paga o bônus de fechamento de semana.
@@ -410,6 +460,10 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
       return {
         ...prev,
         weekKey: null,
+        weekPathStatus: null,
+        weekPace: null,
+        weekWildcardsUsed: 0,
+        adjustPassUsed: false,
         xp: weekPerfect ? prev.xp + XP_WEEK_BONUS : prev.xp,
         cloveCoins: weekPerfect ? prev.cloveCoins + COINS_WEEK_BONUS : prev.cloveCoins,
       };
@@ -570,6 +624,8 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     completeHabit,
     setOnboarded,
     lockWeek,
+    confirmWeekPath,
+    useAdjustPass,
     buyFreeze,
     buyPotion,
     activatePotion,
@@ -581,7 +637,12 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     openChest,
     resetAllData,
     weekLocked: data.weekKey !== null,
+    weekPathStatus: data.weekPathStatus,
+    weekPace: data.weekPace,
+    weekWildcardsUsed: data.weekWildcardsUsed,
+    adjustPassUsed: data.adjustPassUsed,
     weekKey: data.weekKey,
+    cloveCoins: data.cloveCoins,
     cloveMood,
     moodStats,
   };
