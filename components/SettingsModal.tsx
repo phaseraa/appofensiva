@@ -298,7 +298,7 @@ function PerfilTab() {
 }
 
 function AparenciaTab() {
-  const { setTheme, theme, isDark } = useHabitData();
+  const { setTheme, theme, data } = useHabitData();
   const { wallpaper, setWallpaper, setGalleryWallpaper, scrimIntensity, setScrimIntensity } = useWallpaper();
 
   const pickWallpaper = async () => {
@@ -360,26 +360,23 @@ function AparenciaTab() {
 
       <Text style={[styles.section, { color: theme.textMuted }]}>Tema</Text>
       <View style={styles.themeRow}>
-        <Pressable
-          style={[
-            styles.themeButton,
-            { borderColor: theme.border },
-            !isDark && { backgroundColor: theme.primarySoft, borderColor: theme.primary },
-          ]}
-          onPress={() => setTheme('light')}
-        >
-          <Text style={[styles.themeButtonText, { color: theme.text }]}>Claro</Text>
-        </Pressable>
-        <Pressable
-          style={[
-            styles.themeButton,
-            { borderColor: theme.border },
-            isDark && { backgroundColor: theme.primarySoft, borderColor: theme.primary },
-          ]}
-          onPress={() => setTheme('dark')}
-        >
-          <Text style={[styles.themeButtonText, { color: theme.text }]}>Escuro</Text>
-        </Pressable>
+        {([
+          { id: 'system', label: 'Sistema' },
+          { id: 'light', label: 'Claro' },
+          { id: 'dark', label: 'Escuro' },
+        ] as const).map(({ id, label }) => (
+          <Pressable
+            key={id}
+            style={[
+              styles.themeButton,
+              { borderColor: theme.border },
+              data.theme === id && { backgroundColor: theme.primarySoft, borderColor: theme.primary },
+            ]}
+            onPress={() => setTheme(id)}
+          >
+            <Text style={[styles.themeButtonText, { color: theme.text }]}>{label}</Text>
+          </Pressable>
+        ))}
       </View>
     </SettingsScroll>
   );

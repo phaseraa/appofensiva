@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { AppState, StatusBar } from 'react-native';
+import { AppState, Appearance, StatusBar, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AppData, CloveMood, DayRecord, Habit, ThemeMode } from '@/lib/types';
 import { XP_DAY_BONUS, XP_PER_TASK, XP_PER_CHEST, COINS_PER_TASK, COINS_DAY_BONUS, COINS_PER_CHEST, XP_WEEK_BONUS, COINS_WEEK_BONUS, POTION_DURATION_MS, MAX_FREEZES, FREEZE_COIN_COST, POTION_COIN_COST } from '@/lib/types';
@@ -30,7 +30,7 @@ const EMPTY_DATA: AppData = {
   potions: 0,
   xpBoostUntil: null,
   profile: { name: 'Aventureiro', avatar: '🐱', username: 'aventureiro', photoUri: null },
-  theme: 'light',
+  theme: 'system',
   lastActiveDate: null,
   weekKey: null,
   onboarded: false,
@@ -72,7 +72,8 @@ function normalize(raw: unknown): AppData {
             photoUri: typeof d.profile.photoUri === 'string' ? d.profile.photoUri : null,
           }
         : EMPTY_DATA.profile,
-    theme: d.theme === 'dark' ? 'dark' : 'light',
+    // 'system' é o padrão; escolhas explícitas (light/dark) são mantidas.
+    theme: d.theme === 'dark' || d.theme === 'light' ? d.theme : 'system',
     lastActiveDate: typeof d.lastActiveDate === 'string' ? d.lastActiveDate : null,
     weekKey: typeof d.weekKey === 'string' ? d.weekKey : null,
     // Quem já usava o app (tem dados salvos) não precisa rever o onboarding.
@@ -509,7 +510,22 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     [commit]
   );
 
-  const theme = data.theme === 'dark' ? darkColors : lightColors;
+  const colorScheme = useColorScheme();
+  // useColorScheme cobre a maioria dos casos; o listener garante atualização
+  // em plataformas/RN onde ele não re-renderiza sozinho.
+  const [systemScheme, setSystemScheme] = useState(Appearance.getColorScheme());
+  useEffect(() => {
+    const sub = Appearance.addChangeListener(({ colorScheme: cs }) => setSystemScheme(cs));
+    return () => sub.remove();
+  }, []);
+
+  const resolvedTheme =
+    data.theme === 'system'
+      ? (colorScheme ?? systemScheme) === 'dark'
+        ? 'dark'
+        : 'light'
+      : data.theme;
+  const theme = resolvedTheme === 'dark' ? darkColors : lightColors;
 
   // Humor atual da Clove: dia fechado → animada; em aberto → neutra, ou
   // brava/furiosa se ontem foi perdido sem bloqueio (fonte única: moodHistory).
@@ -531,8 +547,8 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    StatusBar.setBarStyle(data.theme === 'dark' ? 'light-content' : 'dark-content');
-  }, [data.theme]);
+    StatusBar.setBarStyle(resolvedTheme === 'dark' ? 'light-content' : 'dark-content');
+  }, [resolvedTheme]);
 
   const value: HabitContextValue = {
     data,
@@ -540,7 +556,7 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     today,
     todayRecord,
     theme,
-    isDark: data.theme === 'dark',
+    isDark: resolvedTheme === 'dark',
     streak: streakInfo.value,
     streakGuaranteed: streakInfo.guaranteedToday,
     dayComplete,

@@ -18,7 +18,7 @@ export interface Profile {
   photoUri: string | null;
 }
 
-export type ThemeMode = 'light' | 'dark';
+export type ThemeMode = 'system' | 'light' | 'dark';
 
 export type CloveMood = 'animated' | 'neutral' | 'angry' | 'furious';
 
