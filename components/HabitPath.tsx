@@ -75,7 +75,7 @@ const swayFor = (index: number) => (index % 2 === 0 ? -46 : 46);
 
 // Largura total da faixa da trilha: nó (170) + deslocamento máximo dos dois lados.
 const TRAIL_WIDTH = 170 + 46 * 2;
-const CONNECTOR_HEIGHT = 44;
+const CONNECTOR_HEIGHT = 28;
 
 export function HabitPath({
   entries,
@@ -470,7 +470,8 @@ const styles = StyleSheet.create({
   content: {
     alignItems: 'center',
     paddingBottom: 120,
-    paddingTop: 215,
+    // Começa logo abaixo da Clove (overlay em ~148px) com ~20px de respiro.
+    paddingTop: 170,
   },
   connector: {
     alignSelf: 'center',
